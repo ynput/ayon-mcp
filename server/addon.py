@@ -5,7 +5,7 @@ from ayon_server.addons import BaseServerAddon
 from ayon_server.api.auth import user_from_request
 from ayon_server.api.dependencies import CurrentUser
 from ayon_server.entities import UserEntity
-from ayon_server.exceptions import AyonException
+from ayon_server.exceptions import AyonException, ForbiddenException
 from ayon_server.settings import BaseSettingsModel
 from fastapi import APIRouter, Request, Response, WebSocket
 
@@ -58,12 +58,20 @@ def _delegated_to(user: UserEntity) -> str | None:
     Returns:
         The client id, or ``None`` when the user calls in person.
 
+    Raises:
+        ForbiddenException: If an administrator is acting as the user.
+            The service can't pass the impersonator on to AYON, so what
+            they do would be recorded as the user's alone.
+
     """
     # Servers older than delegated sessions have neither attribute.
     session = getattr(user, "session", None)
     delegated = getattr(session, "delegated", None)
     if delegated is None:
         return None
+    if getattr(delegated, "impersonator", None):
+        msg = "MCP is not available while acting as another user"
+        raise ForbiddenException(msg)
     return delegated.client_id or "unknown"
 
 

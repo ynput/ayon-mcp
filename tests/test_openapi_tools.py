@@ -12,7 +12,6 @@ from typing import Any
 import httpx
 import pytest
 from fastmcp import Client
-from fastmcp.exceptions import ToolError
 from fastmcp.server.http import _current_http_request
 from fastmcp.server.middleware import Middleware
 from starlette.requests import Request
@@ -385,40 +384,9 @@ async def test_http_error_includes_response_detail(
 
 # --- Applications acting as a user ---------------------------------------
 
-USER_WITH_SECRETS = {
-    "name": "alice",
-    "data": {
-        "isAdmin": False,
-        "apiKeys": [{"id": "k", "preview": "abc***"}],
-        "password": "hash:salt",
-        "supportToken": "t",
-    },
-}
-
-
-@pytest.mark.parametrize(
-    ("method", "path", "arguments"),
-    [
-        ("POST", "/api/users/{user_name}/apikeys", {"user_name": "alice"}),
-        ("GET", "/api/secrets", {}),
-        ("PUT", "/api/users/{user_name}/avatar", {"user_name": "alice"}),
-    ],
-)
-@pytest.mark.asyncio
-async def test_application_cannot_call_refused_endpoints(
-    ayon, tracked_tools, method, path, arguments
-) -> None:
-    set_global_ayon_as_user("alice")
-    set_global_ayon_delegated_to("claude-desktop")
-
-    with pytest.raises(ToolError, match="not available to applications"):
-        await tracked_tools[method, path](**arguments)
-
-    assert ayon.requests == []
-
 
 @pytest.mark.asyncio
-async def test_application_can_call_other_endpoints(
+async def test_application_is_named_to_ayon(
     ayon, tracked_tools
 ) -> None:
     set_global_ayon_as_user("alice")
@@ -431,40 +399,6 @@ async def test_application_can_call_other_endpoints(
     headers = ayon.requests[-1].headers
     assert headers["x-as-user"] == "alice"
     assert headers["x-as-application"] == "claude-desktop"
-
-
-@pytest.mark.parametrize(
-    ("path", "arguments"),
-    [
-        ("/api/users/{user_name}", {"user_name": "alice"}),
-        ("/api/profile", {}),
-    ],
-)
-@pytest.mark.asyncio
-async def test_application_does_not_see_user_secrets(
-    ayon, tracked_tools, path, arguments
-) -> None:
-    set_global_ayon_as_user("alice")
-    set_global_ayon_delegated_to("claude-desktop")
-    ayon.response = httpx.Response(200, json=USER_WITH_SECRETS)
-
-    result = await tracked_tools["GET", path](**arguments)
-
-    assert result == {"name": "alice", "data": {"isAdmin": False}}
-
-
-@pytest.mark.asyncio
-async def test_user_in_person_sees_own_user_data(
-    ayon, tracked_tools
-) -> None:
-    set_global_ayon_as_user("alice")
-    ayon.response = httpx.Response(200, json=USER_WITH_SECRETS)
-
-    result = await tracked_tools["GET", "/api/users/{user_name}"](
-        user_name="alice"
-    )
-
-    assert result == USER_WITH_SECRETS
 
 
 # --- Headers --------------------------------------------------------------

@@ -7,7 +7,7 @@ name = "mcp"
 title = "AYON MCP server"
 
 # Required: Valid semantic version (https://semver.org/)
-version = "0.3.0"
+version = "0.4.0"
 
 # Name of client code directory imported in AYON launcher
 # - do not specify if there is no client code
@@ -41,7 +41,8 @@ services = {
 }
 
 # Version compatibility with AYON server
-ayon_server_version = ">=1.17.0,<2.0.0"
+# 1.17.8 takes ``x-as-application`` from service users (ayon-backend#1298).
+ayon_server_version = ">=1.17.8,<2.0.0"
 # Version compatibility with AYON launcher
 # ayon_launcher_version = ">=1.0.2"
 

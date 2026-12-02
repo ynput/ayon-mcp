@@ -118,6 +118,7 @@ class FakeService:
                 "user": headers.get(USER_HEADER),
                 "delegated": headers.get(DELEGATED_HEADER),
                 "api_key": headers.get("x-api-key"),
+                "as_application": headers.get("x-as-application"),
                 "cookie": headers.get("cookie"),
                 "body": request["body"].decode(),
             }
@@ -160,6 +161,7 @@ async def _echo_through(
                         # drop the limits of an application.
                         USER_HEADER: "admin",
                         DELEGATED_HEADER: "",
+                        "x-as-application": "spoofed",
                         **(extra_headers or {}),
                     },
                 )
@@ -174,6 +176,7 @@ def _assert_echo(response: httpx.Response) -> None:
         "user": "alice",
         "delegated": None,
         "api_key": None,
+        "as_application": None,
         "cookie": None,
         "body": '{"jsonrpc": "2.0"}',
     }

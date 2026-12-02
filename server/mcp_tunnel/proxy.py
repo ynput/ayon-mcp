@@ -39,8 +39,8 @@ WINDOW_UPDATE_THRESHOLD = INITIAL_WINDOW // 4
 # caller and passes only the user name (``USER_HEADER``) and, for an
 # application acting as the user, its client id (``DELEGATED_HEADER``); the
 # service calls AYON with its own service key and ``x-as-user``. Client-sent
-# copies of both are dropped, so they can't be used to impersonate anyone
-# or to drop the limits of an application.
+# copies of both, and of ``x-as-application``, are dropped, so they can't
+# be used to impersonate anyone or to drop the limits of an application.
 CREDENTIAL_HEADERS = frozenset({
     "authorization",
     "cookie",
@@ -48,6 +48,7 @@ CREDENTIAL_HEADERS = frozenset({
     "x-as-user",
     USER_HEADER,
     DELEGATED_HEADER,
+    "x-as-application",
 })
 
 # How long to keep trying to tell the service a request was cancelled.

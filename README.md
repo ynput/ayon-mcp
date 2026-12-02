@@ -94,6 +94,9 @@ claude mcp add --transport http ayon https://<ayon-server>/api/mcp
 The first connection opens AYON in your browser: log in if asked, check
 which app is asking and approve it. The client then acts with your
 permissions, through the MCP endpoint only, until you disconnect it in AYON.
+Like any app, it can't manage accounts, credentials or the server, and
+doesn't see secret user data. An administrator acting as another user
+can't use MCP.
 
 This works in tunnel mode, where the client talks to the AYON server and
 the server checks the approval. A service listening on its own port takes

@@ -55,7 +55,8 @@ class RestApiClient:
             otherwise raw text or None.
 
         """
-        request_headers = dict(headers or {})
+        # Case-insensitive, so a caller's ``X-As-Application`` is replaced.
+        request_headers = httpx.Headers(headers)
         if "x-api-key" not in request_headers:
             request_headers["x-api-key"] = get_global_ayon_api_key()
         if (as_user := get_global_ayon_as_user()) is not None:

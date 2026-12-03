@@ -557,7 +557,7 @@ async def test_rest_client_sends_as_user(application: str | None) -> None:
     set_global_ayon_delegated_to(application)
     try:
         await client.request(
-            "GET", "/api/users/me", headers={"x-as-application": "spoofed"}
+            "GET", "/api/users/me", headers={"X-As-Application": "spoofed"}
         )
     finally:
         set_global_ayon_as_user(None)

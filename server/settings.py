@@ -27,19 +27,12 @@ async def get_endpoint_url() -> str:
 class MCPSettings(BaseSettingsModel):
     """Connect Claude, ChatGPT and other AI apps to AYON.
 
-    Copy the **MCP endpoint** below into the app. If it shows only
-    `/api/mcp`, set the Server URL in Studio settings → Server.
+    The **MCP endpoint** below is the address AI apps connect to. If it
+    shows only `/api/mcp`, set the Server URL in Studio settings → Server.
 
-    - **claude.ai**: Settings → Connectors → Add custom connector.
-    - **ChatGPT**: Settings → Apps & Connectors → Create (developer mode).
-
-    The app then asks you to log in to AYON. Needs the OAuth addon and a
-    server reachable from the internet over HTTPS. An administrator must
-    allow each new app.
-
-    **Apps without OAuth, or a server without the OAuth addon**: use the
-    endpoint with your AYON API key in the `x-api-key` header. See the
-    addon README.
+    Each user connects with their own key: **Account → Profile → Personal
+    API keys → Create key**. AYON then shows the setup to copy for Claude
+    Code, VS Code and Claude Desktop.
     """
 
     # Read-only: AYON lists an addon in the settings only when its model

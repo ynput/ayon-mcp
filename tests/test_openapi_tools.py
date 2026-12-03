@@ -20,6 +20,7 @@ from ayon_mcp import openapi_tools, server as server_module
 from ayon_mcp.client import (
     set_global_ayon_api_key,
     set_global_ayon_as_user,
+    set_global_ayon_delegated_to,
 )
 from ayon_mcp.openapi_tools import (
     SPEC_PATH,
@@ -93,9 +94,11 @@ def ayon() -> Iterator[FakeAyon]:
     set_global_rest_client(fake.client())
     set_global_ayon_api_key("service-key")
     set_global_ayon_as_user(None)
+    set_global_ayon_delegated_to(None)
     yield fake
     set_global_rest_client(None)
     set_global_ayon_as_user(None)
+    set_global_ayon_delegated_to(None)
 
 
 @contextmanager
@@ -379,6 +382,25 @@ async def test_http_error_includes_response_detail(
         )
 
 
+# --- Applications acting as a user ---------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_application_is_named_to_ayon(
+    ayon, tracked_tools
+) -> None:
+    set_global_ayon_as_user("alice")
+    set_global_ayon_delegated_to("claude-desktop")
+
+    await tracked_tools["GET", "/api/projects/{project_name}"](
+        project_name="demo"
+    )
+
+    headers = ayon.requests[-1].headers
+    assert headers["x-as-user"] == "alice"
+    assert headers["x-as-application"] == "claude-desktop"
+
+
 # --- Headers --------------------------------------------------------------
 
 
@@ -389,6 +411,7 @@ async def test_remote_caller_headers_do_not_reach_ayon(
     with caller_headers({
         "x-api-key": "spoofed-key",
         "x-as-user": "admin",
+        "x-as-application": "spoofed",
         "x-ayon-mcp-user": "admin",
         "x-forwarded-for": "10.0.0.1",
         "x-sender": "spoofed",
@@ -402,6 +425,7 @@ async def test_remote_caller_headers_do_not_reach_ayon(
     assert headers["x-api-key"] == "service-key"
     for name in (
         "x-as-user",
+        "x-as-application",
         "x-ayon-mcp-user",
         "x-forwarded-for",
         "x-sender",

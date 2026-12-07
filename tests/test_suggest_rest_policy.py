@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import warnings
 
-import httpx
+import httpx2
 import pytest
 
 from ayon_mcp.rest_policy import SIDE_EFFECT_OVERRIDES
@@ -84,14 +84,14 @@ def test_format_report_includes_paste_ready_lines() -> None:
 def test_classify_sends_schema_and_parses_answer() -> None:
     seen: dict = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.update(json.loads(request.content))
         answer = {"side_effect": "destructive", "admin": True, "reason": "r"}
-        return httpx.Response(
+        return httpx2.Response(
             200, json={"message": {"content": json.dumps(answer)}}
         )
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
     operation = Operation("POST", "/api/system/restart", "Restart", "")
 
     answer = classify(client, host="http://ollama", model="m", operation=operation)
@@ -102,13 +102,13 @@ def test_classify_sends_schema_and_parses_answer() -> None:
 
 
 def test_classify_rejects_unknown_side_effect() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         answer = {"side_effect": "maybe", "admin": False, "reason": ""}
-        return httpx.Response(
+        return httpx2.Response(
             200, json={"message": {"content": json.dumps(answer)}}
         )
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
 
     with pytest.raises(ValueError, match="maybe"):
         classify(
@@ -139,12 +139,12 @@ def test_classify_rejects_unknown_side_effect() -> None:
 def test_classify_rejects_malformed_answer(
     answer: object, error: type[Exception], match: str
 ) -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200, json={"message": {"content": json.dumps(answer)}}
         )
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
 
     with pytest.raises(error, match=match):
         classify(

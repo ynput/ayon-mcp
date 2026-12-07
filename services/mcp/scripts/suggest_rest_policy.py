@@ -34,7 +34,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from ayon_mcp.rest_policy import (
     HTTP_METHODS,
     SIDE_EFFECT_OVERRIDES,
@@ -167,7 +167,7 @@ def load_operations(spec: dict[str, Any]) -> list[Operation]:
 
 
 def classify(
-    client: httpx.Client,
+    client: httpx2.Client,
     *,
     host: str,
     model: str,
@@ -259,7 +259,7 @@ def suggest(
     """
     cache = {} if cache is None else cache
     suggestions = []
-    with httpx.Client() as client:
+    with httpx2.Client() as client:
         for index, operation in enumerate(operations, start=1):
             cache_key = f"{model}|{operation.key}"
             answer = cache.get(cache_key)

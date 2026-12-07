@@ -14,7 +14,6 @@ dependencies = [
     "ayon-python-api>=1.0.10",
     "click~=8.4",
     "fastmcp>=4.2.7",
-    "httpx",
     "httpx2",
     "loguru",
     "mcp>=1.28.1",

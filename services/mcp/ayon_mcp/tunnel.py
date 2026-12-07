@@ -16,7 +16,7 @@ import random
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 
-import httpx
+import httpx2
 from websockets.asyncio.client import connect
 from websockets.exceptions import (
     ConnectionClosed,
@@ -127,7 +127,7 @@ async def production_addon_version(
             not in it.
 
     """
-    async with httpx.AsyncClient(base_url=base_url.rstrip("/")) as http:
+    async with httpx2.AsyncClient(base_url=base_url.rstrip("/")) as http:
         response = await http.get(
             "/api/bundles", headers={"x-api-key": api_key}
         )
@@ -181,15 +181,15 @@ async def server_ready(base_url: str) -> bool | None:
 
     """
     try:
-        async with httpx.AsyncClient(
+        async with httpx2.AsyncClient(
             base_url=base_url.rstrip("/"), timeout=READY_TIMEOUT
         ) as http:
             response = await http.get("/readyz")
-    except httpx.HTTPError:
+    except httpx2.HTTPError:
         return False
-    if response.status_code == httpx.codes.OK:
+    if response.status_code == httpx2.codes.OK:
         return True
-    if response.status_code >= httpx.codes.INTERNAL_SERVER_ERROR:
+    if response.status_code >= httpx2.codes.INTERNAL_SERVER_ERROR:
         return False
     return None
 
@@ -384,12 +384,12 @@ class TunnelClient:
             refusal says nothing about the tunnel endpoint.
 
         """
-        if status >= httpx.codes.INTERNAL_SERVER_ERROR:
+        if status >= httpx2.codes.INTERNAL_SERVER_ERROR:
             # A proxy in front of a server that is down.
             return True
         if self._server_url is None or status not in {
-            httpx.codes.FORBIDDEN,
-            httpx.codes.NOT_FOUND,
+            httpx2.codes.FORBIDDEN,
+            httpx2.codes.NOT_FOUND,
         }:
             return False
         return await server_ready(self._server_url) is False

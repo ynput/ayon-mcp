@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from fastmcp import Client
 from fastmcp.server.http import _current_http_request
@@ -67,12 +67,12 @@ class FakeAyon:
     """A REST client for the tools with a recording fake AYON behind it."""
 
     def __init__(self) -> None:
-        self.requests: list[httpx.Request] = []
-        self.response = httpx.Response(200, json={"ok": True})
+        self.requests: list[httpx2.Request] = []
+        self.response = httpx2.Response(200, json={"ok": True})
 
-    def handle(self, request: httpx.Request) -> httpx.Response:
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
-        return httpx.Response(
+        return httpx2.Response(
             self.response.status_code,
             headers=self.response.headers,
             content=self.response.content,
@@ -80,10 +80,10 @@ class FakeAyon:
 
     def client(self, base_url: str = BASE_URL) -> RestApiClient:
         client = RestApiClient(base_url)
-        client.http_client = httpx.AsyncClient(
+        client.http_client = httpx2.AsyncClient(
             base_url=base_url,
             timeout=30.0,
-            transport=httpx.MockTransport(self.handle),
+            transport=httpx2.MockTransport(self.handle),
         )
         return client
 
@@ -122,9 +122,9 @@ def caller_headers(headers: dict[str, str]) -> Iterator[None]:
 
 
 def _spec_response(spec: Any) -> Any:
-    def get(url: str, **_kwargs: Any) -> httpx.Response:
-        return httpx.Response(
-            200, json=spec, request=httpx.Request("GET", url)
+    def get(url: str, **_kwargs: Any) -> httpx2.Response:
+        return httpx2.Response(
+            200, json=spec, request=httpx2.Request("GET", url)
         )
 
     return get
@@ -187,7 +187,7 @@ def test_spec_without_operations_is_rejected() -> None:
 
 
 def test_live_spec_is_preferred(monkeypatch) -> None:
-    monkeypatch.setattr(httpx, "get", _spec_response(MINIMAL_SPEC))
+    monkeypatch.setattr(httpx2, "get", _spec_response(MINIMAL_SPEC))
 
     functions = load_rest_tools(BASE_URL, "key")
 
@@ -197,13 +197,13 @@ def test_live_spec_is_preferred(monkeypatch) -> None:
 def test_fetch_sends_api_key_and_ignores_trailing_slash(monkeypatch) -> None:
     seen: dict[str, Any] = {}
 
-    def get(url: str, **kwargs: Any) -> httpx.Response:
+    def get(url: str, **kwargs: Any) -> httpx2.Response:
         seen.update(url=url, **kwargs)
-        return httpx.Response(
-            200, json=MINIMAL_SPEC, request=httpx.Request("GET", url)
+        return httpx2.Response(
+            200, json=MINIMAL_SPEC, request=httpx2.Request("GET", url)
         )
 
-    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(httpx2, "get", get)
 
     fetch_openapi_spec(f"{BASE_URL}/", "key")
 
@@ -224,7 +224,7 @@ def test_fetch_sends_api_key_and_ignores_trailing_slash(monkeypatch) -> None:
 def test_unusable_live_spec_falls_back_to_tracked(
     monkeypatch, caplog, bad_response
 ) -> None:
-    monkeypatch.setattr(httpx, "get", _spec_response(bad_response))
+    monkeypatch.setattr(httpx2, "get", _spec_response(bad_response))
 
     with caplog.at_level(logging.WARNING, logger="ayon_mcp.openapi_tools"):
         functions = load_rest_tools(BASE_URL, "key")
@@ -239,10 +239,10 @@ def test_unusable_live_spec_falls_back_to_tracked(
 
 
 def test_unreachable_server_falls_back_to_tracked(monkeypatch, caplog) -> None:
-    def get(url: str, **_kwargs: Any) -> httpx.Response:
-        raise httpx.ConnectError("down")
+    def get(url: str, **_kwargs: Any) -> httpx2.Response:
+        raise httpx2.ConnectError("down")
 
-    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(httpx2, "get", get)
 
     with caplog.at_level(logging.WARNING, logger="ayon_mcp.openapi_tools"):
         assert load_rest_tools(BASE_URL, "key")
@@ -251,7 +251,7 @@ def test_unreachable_server_falls_back_to_tracked(monkeypatch, caplog) -> None:
 
 
 def test_no_usable_spec_leaves_no_tools(monkeypatch, tmp_path, caplog) -> None:
-    monkeypatch.setattr(httpx, "get", _spec_response([]))
+    monkeypatch.setattr(httpx2, "get", _spec_response([]))
     monkeypatch.setattr(openapi_tools, "SPEC_PATH", tmp_path / "missing.json")
 
     with caplog.at_level(logging.ERROR, logger="ayon_mcp.openapi_tools"):
@@ -262,7 +262,7 @@ def test_no_usable_spec_leaves_no_tools(monkeypatch, tmp_path, caplog) -> None:
 
 def test_loading_does_not_touch_tracked_spec(monkeypatch) -> None:
     before = SPEC_PATH.read_bytes()
-    monkeypatch.setattr(httpx, "get", _spec_response(MINIMAL_SPEC))
+    monkeypatch.setattr(httpx2, "get", _spec_response(MINIMAL_SPEC))
 
     load_rest_tools(BASE_URL, "key")
 
@@ -284,7 +284,7 @@ def test_older_server_is_reported(
     monkeypatch, caplog, version, warned
 ) -> None:
     spec = {**MINIMAL_SPEC, "info": {"title": "AYON", "version": version}}
-    monkeypatch.setattr(httpx, "get", _spec_response(spec))
+    monkeypatch.setattr(httpx2, "get", _spec_response(spec))
 
     with caplog.at_level(logging.WARNING, logger="ayon_mcp.openapi_tools"):
         assert _names(load_rest_tools(BASE_URL)) == {"ping"}
@@ -363,28 +363,28 @@ async def test_requests_get_the_client_timeout(ayon, tracked_tools) -> None:
 @pytest.mark.parametrize(
     ("response", "expected"),
     [
-        pytest.param(httpx.Response(200, json={"a": 1}), {"a": 1}, id="object"),
-        pytest.param(httpx.Response(200, json=[1, 2]), [1, 2], id="list"),
-        pytest.param(httpx.Response(200, json=7), 7, id="number"),
+        pytest.param(httpx2.Response(200, json={"a": 1}), {"a": 1}, id="object"),
+        pytest.param(httpx2.Response(200, json=[1, 2]), [1, 2], id="list"),
+        pytest.param(httpx2.Response(200, json=7), 7, id="number"),
         # FastMCP wraps non-object bodies as {"result": value}; objects with
         # only a "result" key must not be unwrapped as if FastMCP made them.
         pytest.param(
-            httpx.Response(200, json={"result": [1, 2]}),
+            httpx2.Response(200, json={"result": [1, 2]}),
             {"result": [1, 2]},
             id="object-with-result-list",
         ),
         pytest.param(
-            httpx.Response(200, json={"result": False}),
+            httpx2.Response(200, json={"result": False}),
             {"result": False},
             id="object-with-result-bool",
         ),
         pytest.param(
-            httpx.Response(200, json={"result": {"a": 1}}),
+            httpx2.Response(200, json={"result": {"a": 1}}),
             {"result": {"a": 1}},
             id="object-with-result-object",
         ),
-        pytest.param(httpx.Response(200, text="a,b\n"), "a,b\n", id="text"),
-        pytest.param(httpx.Response(204), None, id="empty"),
+        pytest.param(httpx2.Response(200, text="a,b\n"), "a,b\n", id="text"),
+        pytest.param(httpx2.Response(204), None, id="empty"),
     ],
 )
 @pytest.mark.asyncio
@@ -404,7 +404,7 @@ async def test_response_bodies_are_returned_as_they_are(
 async def test_http_error_includes_response_detail(
     ayon, tracked_tools
 ) -> None:
-    ayon.response = httpx.Response(404, json={"detail": "no such project"})
+    ayon.response = httpx2.Response(404, json={"detail": "no such project"})
 
     with pytest.raises(ValueError, match="404.*no such project"):
         await tracked_tools["GET", "/api/projects/{project_name}"](
@@ -603,7 +603,7 @@ async def test_guards_read_refs_in_body_schemas(ayon, provider) -> None:
 
 @pytest.mark.asyncio
 async def test_http_error_becomes_tool_error(ayon, provider) -> None:
-    ayon.response = httpx.Response(403, json={"detail": "forbidden"})
+    ayon.response = httpx2.Response(403, json={"detail": "forbidden"})
 
     result = await provider.call_tool(
         "get_project", {"project_name": "demo", "confirm_mutation": False}
@@ -633,7 +633,7 @@ def rest_server_env(monkeypatch) -> FakeAyon:
     monkeypatch.setenv("AYON_MCP_ENABLE_ADDON_TOOLS", "false")
     monkeypatch.delenv("AYON_MCP_READ_ONLY", raising=False)
     monkeypatch.delenv("AYON_MCP_ADMIN_TOOLS", raising=False)
-    monkeypatch.setattr(httpx, "get", _spec_response(TRACKED_SPEC))
+    monkeypatch.setattr(httpx2, "get", _spec_response(TRACKED_SPEC))
     monkeypatch.setattr(
         server_module,
         "RestApiClient",
@@ -661,7 +661,7 @@ def test_rest_tools_are_off_when_disabled(
     def fail(*_args: Any, **_kwargs: Any) -> None:
         pytest.fail("the spec must not be fetched")
 
-    monkeypatch.setattr(httpx, "get", fail)
+    monkeypatch.setattr(httpx2, "get", fail)
 
     names = {t.name for t in asyncio.run(_create_server().list_tools())}
 

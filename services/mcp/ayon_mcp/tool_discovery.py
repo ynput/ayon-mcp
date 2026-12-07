@@ -382,6 +382,43 @@ class AyonDynamicToolProvider(BaseDynamicToolProvider[AyonTool]):
         await self._sync_addon_tools()
         return self._tools
 
+    async def list_tools_page(
+        self, offset: int = 0, limit: int = 50
+    ) -> dict[str, Any]:
+        """List one page of the catalog, with what is left to fetch.
+
+        The base class only takes ``limit``, so a caller cannot reach
+        tools past the first page. This adds ``offset`` and reports
+        ``total_available``, ``has_more`` and ``next_offset`` so an agent
+        knows whether to ask for another page.
+
+        Returns:
+            A success response with this page's tools and paging fields.
+
+        """
+        offset = max(offset, 0)
+        limit = max(limit, 0)
+        total = len(await self.get_all_tools())
+        page = (await self.list_tools(offset + limit))[offset:]
+        end = offset + len(page)
+        has_more = end < total
+        response: dict[str, Any] = {
+            "success": True,
+            "result": page,
+            "count": len(page),
+            "offset": offset,
+            "total_available": total,
+            "has_more": has_more,
+            "next_offset": end if has_more else None,
+        }
+        if has_more:
+            response["hint"] = (
+                f"{total - end} more tools. Call list_ayon_tools with "
+                f"offset={end}, or use search_ayon_tools to find a tool "
+                "by task."
+            )
+        return response
+
     async def get_tool_schema(self, tool_name: str) -> dict[str, Any]:
         """Return the schema and mutation confirmation requirement.
 
@@ -553,16 +590,21 @@ def create_discovery_tools(
         create_curated_tools(functions), addon_catalog=addon_catalog
     )
 
-    async def list_ayon_tools(limit: int = 50) -> dict[str, Any]:
-        """List AYON tools with concise descriptions.
+    async def list_ayon_tools(
+        limit: int = 50, offset: int = 0
+    ) -> dict[str, Any]:
+        """List AYON tools with concise descriptions, one page at a time.
+
+        The response gives ``total_available``, ``has_more`` and
+        ``next_offset``. When ``has_more`` is true, call again with
+        ``offset=next_offset`` to see the rest, or use
+        ``search_ayon_tools`` to find a tool by task.
 
         Returns:
-            The list-tool discovery response.
+            The list-tool discovery response with paging fields.
 
         """
-        return await provider.execute_dynamic_tool(
-            "list_tools", {"limit": limit}
-        )
+        return await provider.list_tools_page(offset=offset, limit=limit)
 
     async def search_ayon_tools(query: str, limit: int = 10) -> dict[str, Any]:
         """Search AYON tools by task, name, or description.

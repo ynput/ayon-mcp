@@ -12,8 +12,9 @@ keywords = ["ayon", "mcp", "pipeline", "vfx"]
 dependencies = [
     "loguru",
     "httpx",
+    "httpx2",
     "ayon-python-api>=1.0.10",
-    "fastmcp>=3.4",
+    "fastmcp>=4.2.7",
     "pydantic>=2.7",
     "click>=8.2",
     "chuk-tool-processor>=0.26.1",

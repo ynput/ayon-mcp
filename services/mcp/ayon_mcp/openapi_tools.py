@@ -215,6 +215,33 @@ def _description(route: HTTPRoute) -> str:
     return "\n\n".join(part.strip() for part in parts)
 
 
+def _send_whole_body_unwrapped(route: HTTPRoute) -> None:
+    """Make a free-form object body argument be sent as the body itself.
+
+    FastMCP gives a request body without declared properties (e.g. AYON's
+    ``{"type": "object", "title": "Payload"}`` for settings overrides) one
+    argument named after its title. Its request builder then sees an object
+    schema and sends ``{"payload": value}`` instead of ``value``, so AYON
+    stores or validates the wrong document. The builder sends a single
+    argument as it is when the schema is not an object: give it a copy of
+    the schema without the type. The tool's input schema is already built
+    and keeps it.
+    """
+    body = route.request_body
+    if body is None or not body.content_schema:
+        return
+    for content_type, schema in body.content_schema.items():
+        if (
+            isinstance(schema, dict)
+            and schema.get("type") == "object"
+            and not schema.get("properties")
+            and "$ref" not in schema
+        ):
+            body.content_schema[content_type] = {
+                key: value for key, value in schema.items() if key != "type"
+            }
+
+
 def build_rest_tools(
     spec: dict[str, Any],
     base_url: str,
@@ -256,6 +283,7 @@ def build_rest_tools(
     reserved = set(reserved_names)
     functions = []
     for route, component in components:
+        _send_whole_body_unwrapped(route)
         name = component.name
         if name in reserved:
             name = f"{RESERVED_NAME_PREFIX}{name}"

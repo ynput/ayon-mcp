@@ -322,6 +322,36 @@ async def test_flattened_body_is_sent_as_json(ayon, tracked_tools) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        pytest.param(
+            "PUT",
+            "/api/addons/{addon_name}/{addon_version}/rawOverrides",
+            id="raw-overrides",
+        ),
+        pytest.param(
+            "POST",
+            "/api/addons/{addon_name}/{addon_version}/settings",
+            id="studio-settings",
+        ),
+    ],
+)
+async def test_whole_body_argument_is_sent_as_the_body(
+    ayon, tracked_tools, method, path
+) -> None:
+    """A free-form object body is one argument, named after its schema
+    title: its value is the body, not wrapped under that name."""
+    tool = tracked_tools[method, path]
+    assert "payload" in rest_tool_of(tool).parameters["properties"]
+    overrides = {"custom_nodes": {"draft_test_runners": ["runner-1"]}}
+
+    await tool(addon_name="workflow", addon_version="1.0.0", payload=overrides)
+
+    assert json.loads(ayon.requests[-1].content) == overrides
+
+
+@pytest.mark.asyncio
 async def test_requests_get_the_client_timeout(ayon, tracked_tools) -> None:
     await tracked_tools["GET", "/api/projects/{project_name}"](
         project_name="demo"

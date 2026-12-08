@@ -13,10 +13,10 @@ keywords = ["ayon", "mcp", "pipeline", "vfx"]
 dependencies = [
     "ayon-python-api>=1.0.10",
     "click~=8.4",
-    "fastmcp>=3.4",
-    "httpx",
+    "fastmcp>=4.2.7",
+    "httpx2",
     "loguru",
-    "mcp>=1.28.1",
+    "mcp>=2.3.0",
     "chuk-tool-processor>=0.26.1",
     "opentelemetry-distro>=0.65b0",
     "tiktoken>=0.14.0",

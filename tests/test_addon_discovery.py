@@ -7,7 +7,7 @@ import itertools
 from types import SimpleNamespace
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from chuk_tool_processor.guards import SideEffectClass
 
@@ -122,9 +122,9 @@ class FakeRestClient:
         )
         key = (method.upper(), path)
         if key not in self.routes:
-            request = httpx.Request(method, f"http://ayon{path}")
-            response = httpx.Response(404, request=request, text="not found")
-            raise httpx.HTTPStatusError(
+            request = httpx2.Request(method, f"http://ayon{path}")
+            response = httpx2.Response(404, request=request, text="not found")
+            raise httpx2.HTTPStatusError(
                 "404", request=request, response=response
             )
         result = self.routes[key]
@@ -1087,10 +1087,10 @@ def test_catalog_keeps_tools_when_refresh_fails(monkeypatch):
     assert [t.full_name for t in catalog.tools] == ["reports_old_tool"]
 
 
-def _server_error(path: str) -> httpx.HTTPStatusError:
-    request = httpx.Request("GET", f"http://ayon{path}")
-    response = httpx.Response(503, request=request, text="unavailable")
-    return httpx.HTTPStatusError("503", request=request, response=response)
+def _server_error(path: str) -> httpx2.HTTPStatusError:
+    request = httpx2.Request("GET", f"http://ayon{path}")
+    response = httpx2.Response(503, request=request, text="unavailable")
+    return httpx2.HTTPStatusError("503", request=request, response=response)
 
 
 def test_catalog_retries_addon_that_failed_at_startup(monkeypatch):

@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 from fastmcp import FastMCP
 from fastmcp.server.providers.openapi import MCPType, RouteMap
 from fastmcp.tools.base import Tool, ToolResult
@@ -61,12 +61,12 @@ _CALL_HEADERS: ContextVar[frozenset[str]] = ContextVar(
 )
 # Collects the AYON responses of the current call, when its caller needs the
 # response body as AYON sent it.
-_CALL_RESPONSES: ContextVar[list[httpx.Response] | None] = ContextVar(
+_CALL_RESPONSES: ContextVar[list[httpx2.Response] | None] = ContextVar(
     "rest_tool_call_responses", default=None
 )
 
 
-class _AyonTransport(httpx.AsyncBaseTransport):
+class _AyonTransport(httpx2.AsyncBaseTransport):
     """Send tool requests through the shared client as the current caller.
 
     The tools are built before the server's lifespan creates that client,
@@ -74,8 +74,8 @@ class _AyonTransport(httpx.AsyncBaseTransport):
     """
 
     async def handle_async_request(  # ruff: ignore[no-self-use]
-        self, request: httpx.Request
-    ) -> httpx.Response:
+        self, request: httpx2.Request
+    ) -> httpx2.Response:
         """Drop headers not allowed for this call and send the request.
 
         Returns:
@@ -116,10 +116,17 @@ class RestTool(Tool):
         Returns:
             The tool result built by FastMCP.
 
+        Raises:
+            ValueError: AYON answered with an error status. FastMCP raises
+                its HTTP library's own error for it, which changed with
+                FastMCP 4 (``httpx2``); callers get the same type as before.
+
         """
         token = _CALL_HEADERS.set(_declared_headers(self.route, arguments))
         try:
             return await self.openapi_tool.run(arguments)
+        except httpx2.HTTPStatusError as exc:
+            raise ValueError(str(exc)) from exc
         finally:
             _CALL_HEADERS.reset(token)
 
@@ -137,7 +144,7 @@ class RestTool(Tool):
             The parsed JSON body, its text, or ``None`` for an empty body.
 
         """
-        responses: list[httpx.Response] = []
+        responses: list[httpx2.Response] = []
         token = _CALL_RESPONSES.set(responses)
         try:
             await self.run(arguments)
@@ -146,7 +153,7 @@ class RestTool(Tool):
         return _body(responses[-1])
 
 
-def _body(response: httpx.Response) -> Any:  # ruff: ignore[any-type]
+def _body(response: httpx2.Response) -> Any:  # ruff: ignore[any-type]
     """Return a read response's body: parsed JSON, text, or ``None``.
 
     Returns:
@@ -238,7 +245,7 @@ def build_rest_tools(
     components: list[tuple[HTTPRoute, Any]] = []
     FastMCP.from_openapi(
         spec,
-        client=httpx.AsyncClient(
+        client=httpx2.AsyncClient(
             base_url=base_url, transport=_AyonTransport()
         ),
         route_maps=[RouteMap(mcp_type=MCPType.TOOL)],
@@ -294,7 +301,7 @@ def fetch_openapi_spec(
         TypeError: If the response is not a JSON object.
 
     """
-    response = httpx.get(
+    response = httpx2.get(
         f"{base_url.rstrip('/')}/openapi.json",
         headers={"x-api-key": api_key} if api_key else None,
         timeout=timeout,

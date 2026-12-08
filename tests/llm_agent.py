@@ -33,7 +33,7 @@ def mcp_tools_to_ollama(tools: list[Any]) -> list[dict[str, Any]]:
             "function": {
                 "name": tool.name,
                 "description": tool.description or "",
-                "parameters": tool.inputSchema,
+                "parameters": tool.input_schema,
             },
         }
         for tool in tools
@@ -51,7 +51,7 @@ def mcp_tools_to_claude(tools: list[Any]) -> list[dict[str, Any]]:
         {
             "name": tool.name,
             "description": tool.description or "",
-            "input_schema": tool.inputSchema,
+            "input_schema": tool.input_schema,
         }
         for tool in tools
     ]

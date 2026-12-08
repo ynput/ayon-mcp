@@ -87,7 +87,7 @@ requires-dist = [
     { name = "loguru" },
     { name = "opentelemetry-distro", specifier = ">=0.65b0" },
     { name = "opentelemetry-exporter-otlp-proto-grpc", specifier = ">=1.44.0" },
-    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydantic", specifier = ">=2.11" },
     { name = "structlog", specifier = ">=26.1.0" },
     { name = "tiktoken", specifier = ">=0.14.0" },
     { name = "websockets", specifier = ">=15.0.1" },

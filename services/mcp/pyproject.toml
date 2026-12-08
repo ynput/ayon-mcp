@@ -14,7 +14,7 @@ dependencies = [
     "httpx2",
     "ayon-python-api>=1.0.10",
     "fastmcp>=4.2.7",
-    "pydantic>=2.7",
+    "pydantic>=2.11",
     "click>=8.2",
     "chuk-tool-processor>=0.26.1",
     "tiktoken>=0.14.0",

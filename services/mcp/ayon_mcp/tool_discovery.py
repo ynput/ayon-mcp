@@ -397,7 +397,7 @@ class AyonDynamicToolProvider(BaseDynamicToolProvider[AyonTool]):
 
         """
         offset = max(offset, 0)
-        limit = max(limit, 0)
+        limit = max(limit, 1)
         total = len(await self.get_all_tools())
         page = (await self.list_tools(offset + limit))[offset:]
         end = offset + len(page)

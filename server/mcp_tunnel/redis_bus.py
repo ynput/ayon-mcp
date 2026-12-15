@@ -148,7 +148,7 @@ class RedisTunnelBus(TunnelBus):
                 )
             except asyncio.CancelledError:
                 raise
-            except Exception:  # ruff: ignore[blind-except]
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                 log_traceback("MCP tunnel bus read failed")
                 await asyncio.sleep(1)
                 continue
@@ -161,5 +161,5 @@ class RedisTunnelBus(TunnelBus):
                 await self._handler(
                     channel.removeprefix(prefix), message["data"]
                 )
-            except Exception:  # ruff: ignore[blind-except]
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                 log_traceback("MCP tunnel bus handler failed")

@@ -475,7 +475,7 @@ class AyonDynamicToolProvider(BaseDynamicToolProvider[AyonTool]):
         """
         try:
             result = await _invoke(tool.function, arguments)
-        except Exception as exc:  # ruff: ignore[blind-except]
+        except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception]
             if self._retry_guard is not None:
                 self._retry_guard.record_attempt(
                     tool.name, arguments, ErrorClass.UNKNOWN

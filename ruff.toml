@@ -47,16 +47,16 @@ pydocstyle.convention = "google"
 select = ["ALL"]
 ignore = [
     "PTH",
-    "missing-return-type-special-method",
+    "missing-return-annotation-for-special-method",
     "missing-trailing-comma",
     "subprocess-without-shell-equals-true",
     "commented-out-code",
-    "raise-vanilla-args",
+    "raise-exception-with-message",
     "non-pep585-annotation",  # older python version (type vs. Type)
     "non-pep604-annotation-union",
     "deprecated-import",
     "non-pep604-annotation-optional",  # Use `X | None` for type annotations
-    "unused-method-argument",
+    "unused-method-parameter",
     "implicit-namespace-package",  # add `__init__.py` to namespaced package
     "line-contains-todo",
     "missing-todo-link", 

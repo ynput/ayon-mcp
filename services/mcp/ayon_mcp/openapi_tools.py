@@ -73,7 +73,7 @@ class _AyonTransport(httpx.AsyncBaseTransport):
     so it is resolved per request.
     """
 
-    async def handle_async_request(  # ruff: ignore[no-self-use]
+    async def handle_async_request(  # ruff: ignore[unused-self]
         self, request: httpx.Request
     ) -> httpx.Response:
         """Drop headers not allowed for this call and send the request.
@@ -350,7 +350,7 @@ def load_rest_tools(
     try:
         spec = fetch_openapi_spec(base_url, api_key)
         functions = build_rest_tools(spec, base_url, reserved)
-    except Exception as exc:  # ruff: ignore[blind-except]
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception]
         logger.warning(
             "Can't use the OpenAPI spec of %s, using the tracked %s. Its "
             "endpoints may differ from this server's: %r",

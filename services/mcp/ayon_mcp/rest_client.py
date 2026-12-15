@@ -30,7 +30,7 @@ class RestApiClient:
         """Close the underlying HTTP client."""
         await self.http_client.aclose()
 
-    async def request(  # ruff: ignore[too-many-arguments]
+    async def request(  # ruff: ignore[too-many-parameters]
         self,
         method: str,
         path: str,

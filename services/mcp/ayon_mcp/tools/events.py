@@ -45,7 +45,7 @@ class EventItem(_CamelModel):
     updated_at: str | None = None
 
 
-def list_events(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+def list_events(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
     topics: list[str] | None = None,
     project_names: list[str] | None = None,
     statuses: TStatuses | None = None,
@@ -105,7 +105,7 @@ def get_event(event_id: str) -> EventItem:
     return EventItem.model_validate(event)
 
 
-def dispatch_event(  # ruff: ignore[too-many-arguments]
+def dispatch_event(  # ruff: ignore[too-many-parameters]
     topic: str,
     project_name: str | None = None,
     description: str | None = None,

@@ -165,7 +165,7 @@ class LocalTunnel:
             data = await self._next()
             try:
                 await self.websocket.send_bytes(data)
-            except Exception:  # ruff: ignore[blind-except]
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                 # The service is gone; the receive loop sees the
                 # disconnect and fails the requests in flight.
                 logger.debug(f"MCP tunnel {self.id} write failed")
@@ -362,7 +362,7 @@ class TunnelHub:
         """
         try:
             return tunnel_id in await self.bus.tunnels()
-        except Exception:  # ruff: ignore[blind-except]
+        except Exception:  # ruff: ignore[catch-exception-or-base-exception]
             return True
 
     #

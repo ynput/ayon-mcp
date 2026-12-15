@@ -92,3 +92,30 @@ async def test_sync_tools_run_off_the_event_loop_as_the_caller():
 
     assert result == {"success": True, "result": {"name": "alice"}}
     assert seen["thread"] != threading.get_ident()
+
+
+@pytest.mark.asyncio
+async def test_list_tools_page_reports_remaining_tools():
+    def make(index: int):
+        def tool() -> None:
+            """A numbered test tool."""
+
+        tool.__name__ = f"tool_{index:02d}"
+        return tool
+
+    provider = AyonDynamicToolProvider(
+        create_curated_tools([make(i) for i in range(5)])
+    )
+
+    first = await provider.list_tools_page(limit=2)
+    last = await provider.list_tools_page(offset=4, limit=2)
+
+    assert first["count"] == 2
+    assert first["total_available"] == 5
+    assert first["has_more"] is True
+    assert first["next_offset"] == 2
+    assert "offset=2" in first["hint"]
+    assert [tool["name"] for tool in last["result"]] == ["tool_04"]
+    assert last["has_more"] is False
+    assert last["next_offset"] is None
+    assert "hint" not in last

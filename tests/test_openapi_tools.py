@@ -613,6 +613,48 @@ async def test_http_error_becomes_tool_error(ayon, provider) -> None:
     assert "403" in result["error"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("exc_factory", "expected"),
+    [
+        pytest.param(
+            lambda req: httpx2.ReadTimeout("", request=req),
+            "Request failed (ReadTimeout)",
+            id="empty-timeout",
+        ),
+        pytest.param(
+            lambda req: httpx2.ConnectError("connection refused", request=req),
+            "Request failed (ConnectError): connection refused",
+            id="connect-error",
+        ),
+    ],
+)
+async def test_request_error_includes_type_and_detail(
+    ayon, tracked_tools, provider, exc_factory, expected
+) -> None:
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        raise exc_factory(request)
+
+    client = RestApiClient(BASE_URL)
+    client.http_client = httpx2.AsyncClient(
+        base_url=BASE_URL,
+        transport=httpx2.MockTransport(fail),
+    )
+    set_global_rest_client(client)
+
+    with pytest.raises(ValueError, match="Request failed") as exc_info:
+        await tracked_tools["GET", "/api/projects/{project_name}"](
+            project_name="demo"
+        )
+    assert str(exc_info.value) == expected
+
+    result = await provider.call_tool(
+        "get_project", {"project_name": "demo", "confirm_mutation": False}
+    )
+    assert result["success"] is False
+    assert result["error"] == expected
+
+
 # --- Server ---------------------------------------------------------------
 
 

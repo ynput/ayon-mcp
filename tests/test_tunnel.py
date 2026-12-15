@@ -18,6 +18,7 @@ import httpx2
 import pytest
 from fastmcp import Client, Context, FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
+from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -434,8 +435,52 @@ async def test_service_user_middleware_requires_user_header(
     async def call_next(context):
         raise AssertionError("tool must not run")
 
-    with pytest.raises(RuntimeError, match=USER_HEADER):
+    with pytest.raises(ToolError, match=USER_HEADER):
         await middleware.on_call_tool(MagicMock(), call_next)
+
+
+@pytest.mark.asyncio
+async def test_service_user_middleware_surfaces_auth_errors_to_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mcp = FastMCP("test")
+
+    @mcp.tool
+    def ping() -> str:
+        return "pong"
+
+    mcp.add_middleware(ServiceUserMiddleware("http://ayon", SERVICE_KEY))
+
+    async with Client(mcp) as client:
+        monkeypatch.setattr(server_module, "get_http_headers", lambda **_: {})
+        missing_user = await client.call_tool("ping", {}, raise_on_error=False)
+        assert missing_user.is_error is True
+        assert USER_HEADER in missing_user.content[0].text
+
+        monkeypatch.setattr(
+            server_module,
+            "get_http_headers",
+            lambda **_: {USER_HEADER: "alice"},
+        )
+
+        def fail_auth(*_args):
+            raise RuntimeError("Could not authenticate against AYON server")
+
+        monkeypatch.setattr(server_module, "get_ayon_api", fail_auth)
+        bad_key = await client.call_tool("ping", {}, raise_on_error=False)
+        assert bad_key.is_error is True
+        assert "Could not authenticate" in bad_key.content[0].text
+
+        fake_api = MagicMock()
+        fake_api.set_default_service_username.side_effect = ValueError(
+            "API key is not a service token."
+        )
+        monkeypatch.setattr(
+            server_module, "get_ayon_api", lambda *_args: fake_api
+        )
+        not_service = await client.call_tool("ping", {}, raise_on_error=False)
+        assert not_service.is_error is True
+        assert "not a service token" in not_service.content[0].text
 
 
 @pytest.mark.parametrize(

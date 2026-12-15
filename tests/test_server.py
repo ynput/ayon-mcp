@@ -6,6 +6,7 @@ from contextlib import AsyncExitStack
 from unittest.mock import MagicMock
 
 import pytest
+from ayon_mcp.tools.write import CommentResponse
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -1091,3 +1092,134 @@ class TestSetAddonSettings:
         set_addon_settings("core", "1.0.0", {}, variant="staging")
         endpoint_used = mock_api.raw_post.call_args.args[0]
         assert "staging" in endpoint_used
+
+
+# ---------------------------------------------------------------------------
+# auth middlewares & camelCase serialization
+# ---------------------------------------------------------------------------
+
+
+class TestAuthMiddlewares:
+    @pytest.mark.asyncio
+    async def test_remote_api_key_middleware_surfaces_auth_errors(
+        self, monkeypatch
+    ):
+        from fastmcp import Client, FastMCP
+
+        from ayon_mcp import server as server_module
+
+        mcp = FastMCP("test")
+
+        @mcp.tool
+        def ping() -> str:
+            return "pong"
+
+        mcp.add_middleware(
+            server_module.RemoteApiKeyMiddleware("http://localhost:5000")
+        )
+
+        async with Client(mcp) as client:
+            monkeypatch.setattr(server_module, "get_http_headers", lambda: {})
+            missing = await client.call_tool("ping", {}, raise_on_error=False)
+            assert missing.is_error is True
+            assert "x-api-key" in missing.content[0].text
+
+            monkeypatch.setattr(
+                server_module,
+                "get_http_headers",
+                lambda: {"x-api-key": "bad-key"},
+            )
+
+            def fail_auth(*_args):
+                raise RuntimeError("Could not authenticate against AYON server")
+
+            monkeypatch.setattr(server_module, "get_ayon_api", fail_auth)
+            invalid = await client.call_tool("ping", {}, raise_on_error=False)
+            assert invalid.is_error is True
+            assert "Could not authenticate" in invalid.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_static_api_key_middleware_surfaces_auth_errors(
+        self, monkeypatch
+    ):
+        from fastmcp import Client, FastMCP
+
+        from ayon_mcp import server as server_module
+
+        mcp = FastMCP("test")
+
+        @mcp.tool
+        def ping() -> str:
+            return "pong"
+
+        mcp.add_middleware(
+            server_module.StaticApiKeyMiddleware(
+                "http://localhost:5000", "bad-key"
+            )
+        )
+
+        def fail_auth(*_args):
+            raise RuntimeError("Could not authenticate against AYON server")
+
+        monkeypatch.setattr(server_module, "get_ayon_api", fail_auth)
+
+        async with Client(mcp) as client:
+            result = await client.call_tool("ping", {}, raise_on_error=False)
+            assert result.is_error is True
+            assert "Could not authenticate" in result.content[0].text
+
+
+class TestCamelModel:
+    def test_serializes_fields_as_camelcase(self):
+        import json
+
+        from ayon_mcp.tools.utils import _CamelModel
+
+        class _Child(_CamelModel):
+            folder_id: str
+
+        class _Sample(_CamelModel):
+            activity_id: str
+            entity_type: str
+            nested_item: _Child
+
+        model = _Sample(
+            activity_id="act-1",
+            entity_type="task",
+            nested_item=_Child(folder_id="f-1"),
+        )
+
+        expected = {
+            "activityId": "act-1",
+            "entityType": "task",
+            "nestedItem": {"folderId": "f-1"},
+        }
+        assert model.model_dump() == expected
+        assert json.loads(model.model_dump_json()) == expected
+
+    @pytest.mark.asyncio
+    async def test_fastmcp_tool_returns_camelcase_output(self):
+        import json
+
+        from fastmcp import Client, FastMCP
+
+        mcp = FastMCP("test")
+
+        @mcp.tool
+        def make_comment() -> CommentResponse:
+            return CommentResponse(
+                activity_id="act-1",
+                entity_id="task-1",
+                entity_type="task",
+            )
+
+        async with Client(mcp) as client:
+            result = await client.call_tool("make_comment", {})
+
+        expected = {
+            "activityId": "act-1",
+            "entityId": "task-1",
+            "entityType": "task",
+        }
+        assert json.loads(result.content[0].text) == expected
+        assert result.structured_content == expected

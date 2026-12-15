@@ -117,9 +117,10 @@ class RestTool(Tool):
             The tool result built by FastMCP.
 
         Raises:
-            ValueError: AYON answered with an error status. FastMCP raises
-                its HTTP library's own error for it, which changed with
-                FastMCP 4 (``httpx2``); callers get the same type as before.
+            ValueError: AYON answered with an error status or the request
+                failed. FastMCP raises its HTTP library's own error for it,
+                which changed with FastMCP 4 (``httpx2``); callers get the
+                same type as before.
 
         """
         token = _CALL_HEADERS.set(_declared_headers(self.route, arguments))
@@ -127,6 +128,10 @@ class RestTool(Tool):
             return await self.openapi_tool.run(arguments)
         except httpx2.HTTPStatusError as exc:
             raise ValueError(str(exc)) from exc
+        except httpx2.RequestError as exc:
+            detail = f": {exc}" if str(exc) else ""
+            msg = f"Request failed ({type(exc).__name__}){detail}"
+            raise ValueError(msg) from exc
         finally:
             _CALL_HEADERS.reset(token)
 

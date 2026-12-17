@@ -4,7 +4,7 @@
 name = "mcp"
 
 # Optional: Addon title shown in UI, 'name' is used by default e.g. 'Deadline'
-title = "AYON MCP server"
+title = "MCP Server"
 
 # Required: Valid semantic version (https://semver.org/)
 version = "0.4.0"

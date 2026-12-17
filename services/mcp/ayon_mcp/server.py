@@ -9,6 +9,7 @@ from collections import OrderedDict
 from typing import TYPE_CHECKING, AsyncIterator
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.lifespan import lifespan
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
@@ -41,6 +42,38 @@ if TYPE_CHECKING:
     from fastmcp.tools import ToolResult
 
 
+def _authenticate_ayon_client(
+    base_url: str,
+    api_key: str,
+    *,
+    application: str | None = None,
+    as_user: str | None = None,
+) -> ayon_api.ServerAPI:
+    """Create and validate an AYON client.
+
+    Returns:
+        Authenticated ``ServerAPI`` instance.
+
+    Raises:
+        ToolError: If creating or configuring the client fails.
+
+    """
+    try:
+        client = (
+            get_ayon_api(base_url, api_key)
+            if as_user is None and application is None
+            else get_ayon_api(base_url, api_key, application)
+        )
+        if as_user is not None:
+            # Raises ValueError if the key is not a service user's key.
+            client.set_default_service_username(as_user)
+    except ToolError:
+        raise
+    except Exception as exc:
+        raise ToolError(str(exc) or type(exc).__name__) from exc
+    return client
+
+
 class RemoteApiKeyMiddleware(Middleware):
     """Resolve AYON API key from request headers for remote tool calls."""
 
@@ -68,7 +101,7 @@ class RemoteApiKeyMiddleware(Middleware):
             The result of the next middleware or tool handler.
 
         Raises:
-            RuntimeError: If the ``x-api-key`` header is missing or empty.
+            ToolError: If the ``x-api-key`` header is missing or invalid.
 
         """
         from .client import (
@@ -84,11 +117,11 @@ class RemoteApiKeyMiddleware(Middleware):
                 "Missing required 'x-api-key' header in remote mode. "
                 "Provide a valid AYON API key with each MCP request."
             )
-            raise RuntimeError(msg)
+            raise ToolError(msg)
 
         # Validating the key is a blocking HTTP call - keep it off the loop.
         client = await asyncio.to_thread(
-            get_ayon_api, self._base_url, request_api_key
+            _authenticate_ayon_client, self._base_url, request_api_key
         )
         set_global_ayon_api_key(request_api_key)
         set_global_ayon_as_user(None)
@@ -135,10 +168,12 @@ class ServiceUserMiddleware(Middleware):
     def _new_client(
         self, user_name: str, application: str | None
     ) -> ayon_api.ServerAPI:
-        client = get_ayon_api(self._base_url, self._api_key, application)
-        # Raises ValueError if the key is not a service user's key.
-        client.set_default_service_username(user_name)
-        return client
+        return _authenticate_ayon_client(
+            self._base_url,
+            self._api_key,
+            application=application,
+            as_user=user_name,
+        )
 
     async def _client_for(
         self, user_name: str, application: str | None = None
@@ -173,7 +208,8 @@ class ServiceUserMiddleware(Middleware):
             The result of the next middleware or tool handler.
 
         Raises:
-            RuntimeError: If the request carries no user name.
+            ToolError: If the request carries no user name or authentication
+                fails.
 
         """
         from .client import (
@@ -191,7 +227,7 @@ class ServiceUserMiddleware(Middleware):
                 "must come through the MCP addon's endpoint on the AYON "
                 "server."
             )
-            raise RuntimeError(msg)
+            raise ToolError(msg)
 
         set_global_ayon_api_key(self._api_key)
         set_global_ayon_as_user(user_name)
@@ -239,7 +275,9 @@ class StaticApiKeyMiddleware(Middleware):
         )
 
         if self._client is None:
-            self._client = get_ayon_api(self._base_url, self._api_key)
+            self._client = _authenticate_ayon_client(
+                self._base_url, self._api_key
+            )
         set_global_ayon_api_key(self._api_key)
         set_global_ayon_as_user(None)
         set_global_ayon_delegated_to(None)

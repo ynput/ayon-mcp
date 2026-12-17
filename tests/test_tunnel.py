@@ -14,10 +14,11 @@ import uuid
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import httpx
+import httpx2
 import pytest
 from fastmcp import Client, Context, FastMCP
 from fastmcp.client.transports import StreamableHttpTransport
+from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_http_headers
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -229,7 +230,7 @@ async def test_resolve_tunnel_url_from_production_bundle(
 @pytest.mark.asyncio
 async def test_proxy_returns_503_without_tunnel() -> None:
     async with running(FakeWorker()) as worker:
-        async with httpx.AsyncClient() as http:
+        async with httpx2.AsyncClient() as http:
             response = await http.post(worker.url, json={})
 
     assert response.status_code == 503
@@ -339,7 +340,7 @@ async def test_response_is_streamed_and_cancelled_on_disconnect() -> None:
         client = TunnelClient(_streaming_app, worker.ws_url, SERVICE_KEY)
         async with background(client.run()):
             await worker.wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 async with http.stream(
                     "POST", worker.url, content=b"hi"
                 ) as response:
@@ -390,7 +391,7 @@ async def test_slow_client_holds_back_only_its_own_stream() -> None:
         client = TunnelClient(app, worker.ws_url, SERVICE_KEY)
         async with background(client.run()):
             await worker.wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 async with http.stream("POST", worker.url) as response:
                     assert response.status_code == 200
                     # The client reads nothing: the service stops once the
@@ -434,8 +435,52 @@ async def test_service_user_middleware_requires_user_header(
     async def call_next(context):
         raise AssertionError("tool must not run")
 
-    with pytest.raises(RuntimeError, match=USER_HEADER):
+    with pytest.raises(ToolError, match=USER_HEADER):
         await middleware.on_call_tool(MagicMock(), call_next)
+
+
+@pytest.mark.asyncio
+async def test_service_user_middleware_surfaces_auth_errors_to_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mcp = FastMCP("test")
+
+    @mcp.tool
+    def ping() -> str:
+        return "pong"
+
+    mcp.add_middleware(ServiceUserMiddleware("http://ayon", SERVICE_KEY))
+
+    async with Client(mcp) as client:
+        monkeypatch.setattr(server_module, "get_http_headers", lambda **_: {})
+        missing_user = await client.call_tool("ping", {}, raise_on_error=False)
+        assert missing_user.is_error is True
+        assert USER_HEADER in missing_user.content[0].text
+
+        monkeypatch.setattr(
+            server_module,
+            "get_http_headers",
+            lambda **_: {USER_HEADER: "alice"},
+        )
+
+        def fail_auth(*_args):
+            raise RuntimeError("Could not authenticate against AYON server")
+
+        monkeypatch.setattr(server_module, "get_ayon_api", fail_auth)
+        bad_key = await client.call_tool("ping", {}, raise_on_error=False)
+        assert bad_key.is_error is True
+        assert "Could not authenticate" in bad_key.content[0].text
+
+        fake_api = MagicMock()
+        fake_api.set_default_service_username.side_effect = ValueError(
+            "API key is not a service token."
+        )
+        monkeypatch.setattr(
+            server_module, "get_ayon_api", lambda *_args: fake_api
+        )
+        not_service = await client.call_tool("ping", {}, raise_on_error=False)
+        assert not_service.is_error is True
+        assert "not a service token" in not_service.content[0].text
 
 
 @pytest.mark.parametrize(
@@ -544,13 +589,13 @@ async def test_rest_client_sends_as_user(application: str | None) -> None:
 
     seen: dict[str, str] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.update(request.headers)
-        return httpx.Response(200, json={})
+        return httpx2.Response(200, json={})
 
     client = RestApiClient("http://ayon")
-    client.http_client = httpx.AsyncClient(
-        base_url="http://ayon", transport=httpx.MockTransport(handler)
+    client.http_client = httpx2.AsyncClient(
+        base_url="http://ayon", transport=httpx2.MockTransport(handler)
     )
     set_global_ayon_api_key(SERVICE_KEY)
     set_global_ayon_as_user("alice")
@@ -738,7 +783,7 @@ async def test_remote_stream_gets_credit_through_the_bus() -> None:
         client = TunnelClient(big_app, workers[0].ws_url, SERVICE_KEY)
         async with background(client.run()):
             await workers[0].wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 response = await asyncio.wait_for(
                     http.post(workers[1].url), timeout=10
                 )

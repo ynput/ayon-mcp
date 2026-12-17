@@ -12,7 +12,7 @@ import json
 import uuid
 from typing import cast
 
-import httpx
+import httpx2
 import pytest
 from starlette.websockets import WebSocket
 from websockets.asyncio.client import connect
@@ -142,14 +142,14 @@ class FakeService:
 
 async def _echo_through(
     request_worker: int, extra_headers: dict[str, str] | None = None
-) -> httpx.Response:
+) -> httpx2.Response:
     network = MemoryNetwork()
     workers = [FakeWorker(network), FakeWorker(network)]
     async with running(workers[0]), running(workers[1]):
         service = FakeService(workers[0].ws_url)
         async with background(service.run()):
             await workers[0].wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 return await http.post(
                     workers[request_worker].url + "?x=1",
                     content=b'{"jsonrpc": "2.0"}',
@@ -167,7 +167,7 @@ async def _echo_through(
                 )
 
 
-def _assert_echo(response: httpx.Response) -> None:
+def _assert_echo(response: httpx2.Response) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "method": "POST",
@@ -206,9 +206,9 @@ def test_stale_tunnel_is_withdrawn() -> None:
     # Listed, but no worker holds it (its worker crashed).
     network.tunnels.add("dead")
 
-    async def run() -> httpx.Response:
+    async def run() -> httpx2.Response:
         async with running(FakeWorker(network)) as worker:
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 return await http.post(worker.url, content=b"{}")
 
     response = asyncio.run(run())
@@ -225,7 +225,7 @@ def test_cross_worker_stream_is_incremental_and_cancelled() -> None:
             service = FakeService(workers[0].ws_url, stream=True)
             async with background(service.run()):
                 await workers[0].wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     async with http.stream(
                         "POST", workers[1].url, content=b"{}"
                     ) as response:
@@ -244,7 +244,7 @@ def test_cross_worker_stream_is_incremental_and_cancelled() -> None:
 
 
 def test_service_disconnect_fails_waiting_remote_request() -> None:
-    async def run() -> httpx.Response:
+    async def run() -> httpx2.Response:
         network = MemoryNetwork()
         workers = [FakeWorker(network), FakeWorker(network)]
         async with running(workers[0]), running(workers[1]):
@@ -253,7 +253,7 @@ def test_service_disconnect_fails_waiting_remote_request() -> None:
             service._respond = lambda *_: asyncio.sleep(3600)  # type: ignore
             async with background(service.run()) as task:
                 await workers[0].wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     pending = asyncio.create_task(
                         http.post(workers[1].url, content=b"{}")
                     )
@@ -277,7 +277,7 @@ def test_remote_stream_ends_when_tunnel_worker_dies(monkeypatch) -> None:
             service = FakeService(workers[0].ws_url, stream=True)
             async with background(service.run()):
                 await workers[0].wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     async with http.stream(
                         "POST", workers[1].url, content=b"{}"
                     ) as response:
@@ -303,7 +303,7 @@ def test_service_cancelled_when_requesting_worker_dies() -> None:
             service = FakeService(workers[0].ws_url, stream=True)
             async with background(service.run()):
                 await workers[0].wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     async with http.stream(
                         "POST", workers[1].url, content=b"{}"
                     ) as response:
@@ -396,7 +396,7 @@ async def test_service_overrunning_its_window_is_cancelled() -> None:
         service = _FloodingService(worker.ws_url)
         async with background(service.run()):
             await worker.wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 async with http.stream("POST", worker.url) as response:
                     assert response.status_code == 200
                     # The client reads nothing; the service is stopped
@@ -408,12 +408,12 @@ async def test_service_overrunning_its_window_is_cancelled() -> None:
 
 
 def test_token_query_parameter_is_not_forwarded() -> None:
-    async def run() -> httpx.Response:
+    async def run() -> httpx2.Response:
         async with running(FakeWorker()) as worker:
             service = FakeService(worker.ws_url)
             async with background(service.run()):
                 await worker.wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     # AYON accepts an access token in ?token=...
                     return await http.post(
                         worker.url + "?x=1&token=secret&y=a%20b&flag&t%6Fken=2",
@@ -444,7 +444,7 @@ def test_cross_worker_cancel_survives_slow_bus() -> None:
             service = FakeService(workers[0].ws_url, stream=True)
             async with background(service.run()):
                 await workers[0].wait_for_tunnels()
-                async with httpx.AsyncClient() as http:
+                async with httpx2.AsyncClient() as http:
                     async with http.stream(
                         "POST", workers[1].url, content=b"{}"
                     ) as response:
@@ -519,7 +519,7 @@ async def test_failed_tunnel_setup_is_cleaned_up() -> None:
         service = FakeService(worker.ws_url)
         async with background(service.run()):
             await worker.wait_for_tunnels()
-            async with httpx.AsyncClient() as http:
+            async with httpx2.AsyncClient() as http:
                 response = await http.post(worker.url, content=b"{}")
     assert response.status_code == 200
 
@@ -572,8 +572,8 @@ def test_client_leaving_before_the_response_cancels_the_request() -> None:
             service = FakeService(worker.ws_url, silent=True)
             async with background(service.run()):
                 await worker.wait_for_tunnels()
-                async with httpx.AsyncClient(timeout=0.2) as http:
-                    with pytest.raises(httpx.ReadTimeout):
+                async with httpx2.AsyncClient(timeout=0.2) as http:
+                    with pytest.raises(httpx2.ReadTimeout):
                         await http.post(worker.url, content=b"{}")
                 # Well before the response-start timeout.
                 await wait_until(lambda: len(service.cancelled) == 1)

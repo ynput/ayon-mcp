@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -33,7 +33,7 @@ def mcp_tools_to_ollama(tools: list[Any]) -> list[dict[str, Any]]:
             "function": {
                 "name": tool.name,
                 "description": tool.description or "",
-                "parameters": tool.inputSchema,
+                "parameters": tool.input_schema,
             },
         }
         for tool in tools
@@ -51,7 +51,7 @@ def mcp_tools_to_claude(tools: list[Any]) -> list[dict[str, Any]]:
         {
             "name": tool.name,
             "description": tool.description or "",
-            "input_schema": tool.inputSchema,
+            "input_schema": tool.input_schema,
         }
         for tool in tools
     ]
@@ -129,7 +129,7 @@ def _resolve_tool_name(name: str, arguments: Any) -> str:
 
 
 async def _ollama_chat(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     *,
     host: str,
     model: str,
@@ -177,7 +177,7 @@ async def run_agent(
     result = AgentRunResult(model=model, user_prompt=user_prompt)
     started = time.perf_counter()
 
-    async with httpx.AsyncClient() as client:
+    async with httpx2.AsyncClient() as client:
         for turn in range(1, max_turns + 1):
             result.turns = turn
             response = await _ollama_chat(

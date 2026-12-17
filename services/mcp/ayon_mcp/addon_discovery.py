@@ -15,7 +15,7 @@ from http import HTTPStatus
 from typing import Any
 from urllib.parse import unquote
 
-import httpx
+import httpx2
 from chuk_tool_processor.guards import SideEffectClass
 
 from .rest_client import RestApiClient
@@ -229,9 +229,9 @@ async def fetch_addon_mcp_tools(
         unexpected body).
 
     Raises:
-        httpx.HTTPStatusError: The addon answered with an error other than
+        httpx2.HTTPStatusError: The addon answered with an error other than
             404 (5xx, 403); it may expose tools, so the caller should retry.
-        httpx.HTTPError: The request failed (network error, timeout).
+        httpx2.HTTPError: The request failed (network error, timeout).
         ValueError: The response was not valid JSON.
 
     """
@@ -242,7 +242,7 @@ async def fetch_addon_mcp_tools(
         )
         if isinstance(response, dict) and "tools" in response:
             return response
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         status = exc.response.status_code
         if status == HTTPStatus.NOT_FOUND:
             logger.debug(
@@ -259,7 +259,7 @@ async def fetch_addon_mcp_tools(
                 status,
             )
             raise
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx2.HTTPError, ValueError) as exc:
         logger.warning(
             "Addon %s/%s MCP tools request failed: %s",
             addon_name,
@@ -525,7 +525,7 @@ async def _discover_one_addon(
             timeout,
         )
         return None
-    except (httpx.HTTPError, ValueError):
+    except (httpx2.HTTPError, ValueError):
         # Already logged by fetch_addon_mcp_tools.
         return None
     if mcp_spec is None:
@@ -838,7 +838,7 @@ class AddonCatalog:
         """Run ``_load``, keeping the current tools when it fails."""
         try:
             await self._load()
-        except (httpx.HTTPError, TimeoutError) as exc:
+        except (httpx2.HTTPError, TimeoutError) as exc:
             logger.warning(
                 "Addon MCP tool discovery failed for %s: %s",
                 self._base_url,

@@ -7,7 +7,7 @@ import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-import httpx
+import httpx2
 
 from .addon_discovery import allowed_endpoint_prefix, is_within_prefix
 from .rest_client import get_global_rest_client
@@ -99,7 +99,7 @@ async def call_addon_tool(
         # An empty object, not None: a body model with only optional
         # fields still requires a body, otherwise the endpoint returns 422.
         return await client.request(method=method, path=path, json=arguments)
-    except httpx.HTTPStatusError as exc:
+    except httpx2.HTTPStatusError as exc:
         detail = exc.response.text[:500]
         logger.warning(
             "Addon tool %s returned %s: %s",
@@ -109,7 +109,7 @@ async def call_addon_tool(
         )
         msg = f"Addon endpoint returned {exc.response.status_code}: {detail}"
         raise AddonToolError(msg) from exc
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx2.HTTPError, ValueError) as exc:
         # RestApiClient raises ValueError for malformed JSON bodies.
         logger.warning(
             "Addon tool %s request failed: %s", tool.full_name, exc

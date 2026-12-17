@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 from urllib.parse import urlparse
 
 import dotenv
-import httpx
+import httpx2
 import pytest
 
 # Make `ayon_mcp` importable from the services sub-project.
@@ -91,9 +91,9 @@ def require_ollama(ollama_host: str, ollama_model: str) -> None:
      
      """
     try:
-        response = httpx.get(f"{ollama_host}/api/tags", timeout=3)
+        response = httpx2.get(f"{ollama_host}/api/tags", timeout=3)
         response.raise_for_status()
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         pytest.skip(f"Ollama not reachable at {ollama_host}: {exc}")
 
     tags = {m["model"] for m in response.json().get("models", [])}

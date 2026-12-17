@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
+import httpx2
 
 from .client import (
     AS_APPLICATION_HEADER,
@@ -21,7 +21,7 @@ class RestApiClient:
 
     def __init__(self, base_url: str):
         """Initialize the RestApiClient with base URL."""
-        self.http_client = httpx.AsyncClient(
+        self.http_client = httpx2.AsyncClient(
             base_url=base_url,
             timeout=30.0,
         )
@@ -56,7 +56,7 @@ class RestApiClient:
 
         """
         # Case-insensitive, so a caller's ``X-As-Application`` is replaced.
-        request_headers = httpx.Headers(headers)
+        request_headers = httpx2.Headers(headers)
         if "x-api-key" not in request_headers:
             request_headers["x-api-key"] = get_global_ayon_api_key()
         if (as_user := get_global_ayon_as_user()) is not None:
@@ -82,7 +82,7 @@ class RestApiClient:
             return response.text
         return None
 
-    async def forward(self, request: httpx.Request) -> httpx.Response:
+    async def forward(self, request: httpx2.Request) -> httpx2.Response:
         """Send a prepared request as the current caller.
 
         Credentials always come from the caller's context, replacing any

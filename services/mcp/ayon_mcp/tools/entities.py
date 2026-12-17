@@ -171,7 +171,7 @@ def get_folder_hierarchy(
     return FolderHierarchy.model_validate(data)
 
 
-def list_folders(  # ruff: ignore[too-many-arguments]
+def list_folders(  # ruff: ignore[too-many-parameters]
     project_name: str,
     folder_path_regex: str | None = None,
     folder_types: list[str] | None = None,
@@ -214,7 +214,7 @@ def list_folders(  # ruff: ignore[too-many-arguments]
     return EntityList[Folder].model_validate(collect(folders, limit))
 
 
-def list_tasks(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+def list_tasks(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
     project_name: str,
     folder_id: str | None = None,
     task_names: list[str] | None = None,
@@ -292,7 +292,7 @@ def list_products(
     return EntityList[Product].model_validate(collect(products, limit))
 
 
-def list_versions(  # ruff: ignore[too-many-arguments]
+def list_versions(  # ruff: ignore[too-many-parameters]
     project_name: str,
     product_id: str | None = None,
     statuses: list[str] | None = None,

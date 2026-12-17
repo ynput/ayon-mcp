@@ -73,7 +73,7 @@ def count_tokens(value: Any) -> int:  # ruff: ignore[any-type]
 class TokenMetrics(Middleware):
     """Token metrics middleware."""
 
-    async def on_call_tool(  # ruff: ignore[no-self-use]
+    async def on_call_tool(  # ruff: ignore[unused-self]
             self,
             context: MiddlewareContext[mcp_types.CallToolRequestParams],
             call_next: CallNext[mcp_types.CallToolRequestParams, object],

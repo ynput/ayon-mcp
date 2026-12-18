@@ -13,6 +13,7 @@ from .hub import END_FRAMES, Route, TunnelClosedError, TunnelHub
 from .protocol import (
     DELEGATED_HEADER,
     INITIAL_WINDOW,
+    SERVER_URL_HEADER,
     USER_HEADER,
     Frame,
     FrameType,
@@ -41,6 +42,7 @@ WINDOW_UPDATE_THRESHOLD = INITIAL_WINDOW // 4
 # service calls AYON with its own service key and ``x-as-user``. Client-sent
 # copies of both, and of ``x-as-application``, are dropped, so they can't
 # be used to impersonate anyone or to drop the limits of an application.
+# ``SERVER_URL_HEADER`` is set by the server as well, so it is dropped too.
 CREDENTIAL_HEADERS = frozenset({
     "authorization",
     "cookie",
@@ -48,6 +50,7 @@ CREDENTIAL_HEADERS = frozenset({
     "x-as-user",
     USER_HEADER,
     DELEGATED_HEADER,
+    SERVER_URL_HEADER,
     "x-as-application",
 })
 
@@ -158,6 +161,9 @@ class _ProxiedRequest:
         headers.append((USER_HEADER, user_name))
         if delegated_to is not None:
             headers.append((DELEGATED_HEADER, delegated_to))
+        headers.append(
+            (SERVER_URL_HEADER, f"{request.url.scheme}://{request.url.netloc}")
+        )
         stream_id = self.route.stream_id
         await self.route.send(
             Frame.with_json(

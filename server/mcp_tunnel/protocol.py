@@ -62,6 +62,14 @@ USER_HEADER = "x-ayon-mcp-user"
 # this header from client requests too.
 DELEGATED_HEADER = "x-ayon-mcp-delegated"
 
+# Set by the server to the address (``scheme://host[:port]``) the MCP
+# client called on the AYON server. The service uses it where AYON needs
+# an address the user's machine can reach, such as the ``Referer`` AYON
+# builds launcher URIs from; ``AYON_SERVER_URL`` of a service is often an
+# internal one. Optional: an older server does not send it. The server
+# drops this header from client requests too.
+SERVER_URL_HEADER = "x-ayon-mcp-server-url"
+
 # Request/response bodies are split into chunks of at most this size.
 MAX_CHUNK_SIZE = 64 * 1024
 

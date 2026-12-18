@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
+from .actions import list_actions, run_action
 from .attributes import set_attribute_description
 from .entities import (
     get_entity,
@@ -77,6 +78,10 @@ ALL_TOOLS: Sequence[Callable] = [  # ruff: ignore[non-empty-init-module]
 
     # attributes
     set_attribute_description,
+
+    # actions
+    list_actions,
+    run_action,
 ]
 
 
@@ -104,6 +109,7 @@ __all__ = [
     "get_folder_hierarchy",
     "get_project",
     "get_server_info",
+    "list_actions",
     "list_addons",
     "list_bundles",
     "list_events",
@@ -114,6 +120,7 @@ __all__ = [
     "list_tasks",
     "list_versions",
     "query_graphql",
+    "run_action",
     "set_addon_settings",
     "set_attribute_description",
     "tool_exposure_mode",

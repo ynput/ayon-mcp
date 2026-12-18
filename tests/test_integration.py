@@ -571,3 +571,49 @@ class TestLiveGetAddonSettings:
             addon.name, version, project_name=project.project_name
         )
         assert isinstance(result, dict)
+
+
+# ---------------------------------------------------------------------------
+# actions
+# ---------------------------------------------------------------------------
+
+class TestLiveActions:
+    @pytest.fixture
+    def rest_client(self, ayon_client, ayon_connection_env):
+        from ayon_mcp.client import (
+            set_global_ayon_api_key,
+            set_global_ayon_as_user,
+            set_global_ayon_delegated_to,
+            set_global_ayon_public_url,
+        )
+        from ayon_mcp.rest_client import RestApiClient, set_global_rest_client
+
+        server_url, api_key = ayon_connection_env
+        client = RestApiClient(server_url)
+        set_global_rest_client(client)
+        set_global_ayon_api_key(api_key)
+        set_global_ayon_as_user(None)
+        set_global_ayon_delegated_to(None)
+        set_global_ayon_public_url(None)
+        yield client
+        set_global_rest_client(None)
+
+    @pytest.mark.asyncio
+    async def test_list_actions_for_folder(self, rest_client, project):
+        from ayon_mcp.tools.actions import list_actions
+
+        result = await list_actions(
+            project.project_name, "folder", [project.folder.id]
+        )
+        assert result.context.entity_ids == [project.folder.id]
+        assert result.context.entity_subtypes
+        for action in result.actions:
+            assert action.identifier
+            assert action.addon_name
+
+    @pytest.mark.asyncio
+    async def test_list_actions_for_project(self, rest_client, project):
+        from ayon_mcp.tools.actions import list_actions
+
+        result = await list_actions(project.project_name, "project")
+        assert result.count == len(result.actions)

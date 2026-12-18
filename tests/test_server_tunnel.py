@@ -33,6 +33,7 @@ from mcp_tunnel.protocol import (
     PROTOCOL_VERSION,
     USER_HEADER,
     DELEGATED_HEADER,
+    SERVER_URL_HEADER,
     Frame,
     FrameType,
 )
@@ -117,6 +118,7 @@ class FakeService:
                 "query": request["query"],
                 "user": headers.get(USER_HEADER),
                 "delegated": headers.get(DELEGATED_HEADER),
+                "server_url": headers.get(SERVER_URL_HEADER),
                 "api_key": headers.get("x-api-key"),
                 "as_application": headers.get("x-as-application"),
                 "cookie": headers.get("cookie"),
@@ -162,6 +164,8 @@ async def _echo_through(
                         USER_HEADER: "admin",
                         DELEGATED_HEADER: "",
                         "x-as-application": "spoofed",
+                        # Nor point launcher links somewhere else.
+                        SERVER_URL_HEADER: "https://evil.example",
                         **(extra_headers or {}),
                     },
                 )
@@ -169,7 +173,10 @@ async def _echo_through(
 
 def _assert_echo(response: httpx2.Response) -> None:
     assert response.status_code == 200
-    assert response.json() == {
+    echo = response.json()
+    # The address the client called, set by the server.
+    assert echo.pop("server_url").startswith("http://127.0.0.1:")
+    assert echo == {
         "method": "POST",
         "path": "/mcp",
         "query": "x=1",

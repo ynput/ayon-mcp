@@ -108,6 +108,7 @@ class RemoteApiKeyMiddleware(Middleware):
             set_global_ayon_api_key,
             set_global_ayon_as_user,
             set_global_ayon_delegated_to,
+            set_global_ayon_public_url,
         )
 
         headers = get_http_headers()
@@ -126,6 +127,7 @@ class RemoteApiKeyMiddleware(Middleware):
         set_global_ayon_api_key(request_api_key)
         set_global_ayon_as_user(None)
         set_global_ayon_delegated_to(None)
+        set_global_ayon_public_url(None)
         set_global_ayon_client(client)
         return await call_next(context)  # ty: ignore[invalid-return-type]
 
@@ -216,8 +218,13 @@ class ServiceUserMiddleware(Middleware):
             set_global_ayon_api_key,
             set_global_ayon_as_user,
             set_global_ayon_delegated_to,
+            set_global_ayon_public_url,
         )
-        from .tunnel_protocol import DELEGATED_HEADER, USER_HEADER
+        from .tunnel_protocol import (
+            DELEGATED_HEADER,
+            SERVER_URL_HEADER,
+            USER_HEADER,
+        )
 
         headers = get_http_headers(include_all=True)
         user_name = (headers.get(USER_HEADER) or "").strip()
@@ -234,6 +241,10 @@ class ServiceUserMiddleware(Middleware):
         # Set by the server for an application acting as the user.
         application = (headers.get(DELEGATED_HEADER) or "").strip() or None
         set_global_ayon_delegated_to(application)
+        # Where the MCP client reached AYON; absent with an older addon.
+        set_global_ayon_public_url(
+            (headers.get(SERVER_URL_HEADER) or "").strip() or None
+        )
         set_global_ayon_client(await self._client_for(user_name, application))
         return await call_next(context)  # ty: ignore[invalid-return-type]
 
@@ -272,6 +283,7 @@ class StaticApiKeyMiddleware(Middleware):
             set_global_ayon_api_key,
             set_global_ayon_as_user,
             set_global_ayon_delegated_to,
+            set_global_ayon_public_url,
         )
 
         if self._client is None:
@@ -281,6 +293,7 @@ class StaticApiKeyMiddleware(Middleware):
         set_global_ayon_api_key(self._api_key)
         set_global_ayon_as_user(None)
         set_global_ayon_delegated_to(None)
+        set_global_ayon_public_url(None)
         set_global_ayon_client(self._client)
         return await call_next(context)  # ty: ignore[invalid-return-type]
 

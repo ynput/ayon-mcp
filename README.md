@@ -244,6 +244,7 @@ Environment variables (or the matching CLI flags):
 | `AYON_MCP_ENABLE_OPENAPI_TOOLS` | set to `false` to disable all OpenAPI REST tools |
 | `AYON_MCP_PORT` | control port the MCP service will listen on |
 | `AYON_MCP_TRANSPORT` | `http` or `tunnel` for remote mode (default: `tunnel` under ASH, otherwise `http`) |
+| `AYON_MCP_PUBLIC_URL` | AYON address users' machines can reach, used for links that actions return (e.g. `ayon-launcher://` URIs). Default: in tunnel mode the address the MCP client called, otherwise `AYON_SERVER_URL` |
 
 Telemetry:
 | Variable | Meaning |
@@ -279,9 +280,17 @@ for compatibility.
 | Entities (write) | `create_entity`, `update_entity`, `delete_entity`, `add_comment` |
 | Events | `list_events`, `get_event`, `dispatch_event` |
 | Settings | `list_addons`, `list_bundles`, `get_addon_settings`, `set_addon_settings` |
+| Actions | `list_actions`, `run_action` |
 
 Write tools modify production data through the standard AYON operations
 endpoint, so server-side validation, permissions and events all apply.
+
+`list_actions` and `run_action` give access to AYON Actions, the operations
+of the web UI's action menu. `run_action` counts as a write tool: an action
+can change anything. A `form` result asks for input, which the assistant
+sends back with a second call (`form_data`); file fields are not supported.
+A `launcher` result is an `ayon-launcher://` link the user opens on their
+own machine. See [docs/design/actions.md](docs/design/actions.md).
 
 ### Guardrails
 

@@ -48,6 +48,7 @@ MUTATING_TOOL_NAMES = frozenset({
     "create_entity",
     "delete_entity",
     "dispatch_event",
+    "run_action",
     "set_addon_settings",
     "set_attribute_description",
     "update_entity",

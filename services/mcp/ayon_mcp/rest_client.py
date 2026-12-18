@@ -27,6 +27,12 @@ PUBLIC_URL_ENV = "AYON_MCP_PUBLIC_URL"
 # the action, and builds launcher URIs from the ``Referer``.
 ACTION_EXECUTE_PATH = "/api/actions/execute"
 
+# Sent as that token when acting as another user (tunnel mode). The key is
+# then the service user's: an action calling AYON with it would act as the
+# service user, not the caller, and without the limits of an application.
+# This value authenticates nobody, so such a call fails instead.
+NO_ACTION_TOKEN = "ApiKey not-available-when-acting-as-another-user"  # ruff: ignore[hardcoded-password-string]
+
 
 def server_origin(url: str | None) -> str | None:
     """Return ``scheme://host[:port]`` of an http(s) URL.
@@ -81,11 +87,16 @@ class RestApiClient:
         """Add what ``POST /api/actions/execute`` needs on top of the key.
 
         AYON still authenticates by ``x-api-key`` (it takes precedence),
-        so ``x-as-user`` and ``x-as-application`` keep applying.
+        so ``x-as-user`` and ``x-as-application`` keep applying. The
+        ``Authorization`` token is handed to the action, so it carries the
+        key only when the key is the caller's own; see ``NO_ACTION_TOKEN``.
         """
         if not _is_action_execute(path):
             return
-        headers["authorization"] = f"ApiKey {get_global_ayon_api_key()}"
+        if get_global_ayon_as_user() is None:
+            headers["authorization"] = f"ApiKey {get_global_ayon_api_key()}"
+        else:
+            headers["authorization"] = NO_ACTION_TOKEN
         headers["referer"] = self.public_url()
 
     async def close(self) -> None:

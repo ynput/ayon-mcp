@@ -68,8 +68,15 @@ the guard chain and `confirm_mutation`, and read-only mode
 actions are not, and `strict` mode would otherwise block every action. The
 server already enforces access-group action whitelists.
 
-Sends `Authorization: ApiKey <key>` and `Referer: <public server URL>`
-besides the usual headers. Returns a typed result per response type:
+Sends `Authorization` and `Referer: <public server URL>` besides the usual
+headers. AYON hands the `Authorization` token to the action
+(`executor.access_token`), so it is `ApiKey <key>` only when the key is the
+caller's own (stdio and remote http mode). In tunnel mode the key belongs to
+the service user, and an action calling AYON with it would act as the
+service user, without the limits of an application; there the header
+carries a value that authenticates nobody. An action that calls AYON with
+that token fails rather than escalating. No addon in the AYON repos reads
+`access_token` today. Returns a typed result per response type:
 
 | type | returned to the agent |
 | --- | --- |

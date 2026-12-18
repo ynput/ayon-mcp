@@ -21,6 +21,7 @@ from ayon_mcp.client import (
     set_global_ayon_public_url,
 )
 from ayon_mcp.rest_client import (
+    NO_ACTION_TOKEN,
     PUBLIC_URL_ENV,
     RestApiClient,
     server_origin,
@@ -234,8 +235,19 @@ async def test_run_action_sends_authorization_and_referer(
     }
     assert request.headers["x-api-key"] == "service-key"
     assert request.headers["x-as-user"] == "alice"
-    assert request.headers["authorization"] == "ApiKey service-key"
+    # The action gets the token: never the service key for another user.
+    assert request.headers["authorization"] == NO_ACTION_TOKEN
+    assert "service-key" not in request.headers["authorization"]
     assert request.headers["referer"] == BASE_URL
+
+
+@pytest.mark.asyncio
+async def test_run_action_passes_own_key_to_the_action(
+    ayon: FakeAyon,
+) -> None:
+    await _run()
+
+    assert ayon.last.headers["authorization"] == "ApiKey service-key"
 
 
 @pytest.mark.parametrize(

@@ -3,12 +3,33 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlencode
 
 from pydantic import Field
 
 from ayon_mcp.client import get_global_ayon_client as api
+from ayon_mcp.utils import path_segment
 
 from .utils import _CamelModel
+
+
+def _settings_target(
+    addon_name: str,
+    addon_version: str,
+    project_name: str | None,
+) -> tuple[str, str, str | None]:
+    """Escape the arguments that end up in the settings endpoint path.
+
+    Returns:
+        Escaped addon name, addon version and project name (or None).
+
+    """
+    return (
+        path_segment(addon_name, "addon_name"),
+        path_segment(addon_version, "addon_version"),
+        None if project_name is None
+        else path_segment(project_name, "project_name"),
+    )
 
 
 class AddonItem(_CamelModel):
@@ -114,10 +135,13 @@ def get_addon_settings(
         dict: Resolved settings object matching the addon schema.
 
     """
+    # ``variant`` goes to the query string, which ayon_api encodes.
+    name, version, project = _settings_target(
+        addon_name, addon_version, project_name or None)
     return api().get_addon_settings(
-        addon_name,
-        addon_version,
-        project_name=project_name,
+        name,
+        version,
+        project_name=project,
         variant=variant,
         use_site=False,
     )
@@ -151,10 +175,12 @@ def set_addon_settings(
         SavedSettingsResponse: Confirmation of saved settings.
 
     """
-    endpoint = f"addons/{addon_name}/{addon_version}/settings"
-    if project_name:
-        endpoint += f"/{project_name}"
-    endpoint += f"?variant={variant}"
+    name, version, project = _settings_target(
+        addon_name, addon_version, project_name or None)
+    endpoint = f"addons/{name}/{version}/settings"
+    if project:
+        endpoint += f"/{project}"
+    endpoint += f"?{urlencode({'variant': variant})}"
     response = api().raw_post(endpoint, json=settings)
     response.raise_for_status()
     return SavedSettingsResponse(

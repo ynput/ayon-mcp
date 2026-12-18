@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import Field
 
 from ayon_mcp.client import get_global_ayon_client as api
+from ayon_mcp.utils import path_segment
 
 from .utils import _CamelModel
 
@@ -86,7 +87,7 @@ def get_project(project_name: str) -> dict[str, Any]:
         depending on the server configuration and custom attributes.
 
     """
-    project = api().get_project(project_name)
+    project = api().get_project(path_segment(project_name, "project_name"))
     if project is None:
         msg = (
             f"Project {project_name!r} was not found on the server. "

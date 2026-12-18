@@ -10,7 +10,7 @@ from typing import Any, Generic, TypeVar
 from pydantic import Field
 
 from ayon_mcp.client import get_global_ayon_client as api
-from ayon_mcp.utils import collect, entity_fields
+from ayon_mcp.utils import collect, entity_fields, path_segment
 
 from .utils import _CamelModel
 
@@ -166,7 +166,9 @@ def get_folder_hierarchy(
 
     """
     data = api().get_folders_hierarchy(
-        project_name, search_string=search, folder_types=folder_types
+        path_segment(project_name, "project_name"),
+        search_string=search,
+        folder_types=folder_types,
     )
     return FolderHierarchy.model_validate(data)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Iterable, Literal
 
 from ayon_mcp.client import get_global_ayon_client as api
-from ayon_mcp.utils import collect
+from ayon_mcp.utils import collect, path_segment
 
 from .utils import _CamelModel
 
@@ -97,7 +97,7 @@ def get_event(event_id: str) -> EventItem:
         RuntimeError: If the event was not found.
 
     """
-    event = api().get_event(event_id)
+    event = api().get_event(path_segment(event_id, "event_id"))
     if not event:
         msg = f"Event {event_id!r} was not found."
         raise RuntimeError(msg)

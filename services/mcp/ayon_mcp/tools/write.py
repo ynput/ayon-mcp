@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ayon_mcp.client import get_global_ayon_client as api
+from ayon_mcp.utils import path_segment
 
 from .utils import _CamelModel
 
@@ -81,7 +82,7 @@ def create_entity(
     """
     _check_entity_type(entity_type)
     result = api().send_batch_operations(
-        project_name,
+        path_segment(project_name, "project_name"),
         [{"type": "create", "entityType": entity_type, "data": data}],
     )
     operation = result[0] if result else {}
@@ -121,7 +122,7 @@ def update_entity(
     """
     _check_entity_type(entity_type)
     api().send_batch_operations(
-        project_name,
+        path_segment(project_name, "project_name"),
         [{
             "type": "update",
             "entityType": entity_type,
@@ -161,7 +162,7 @@ def delete_entity(
     """
     _check_entity_type(entity_type)
     api().send_batch_operations(
-        project_name,
+        path_segment(project_name, "project_name"),
         [{
             "type": "delete",
             "entityType": entity_type,
@@ -198,9 +199,11 @@ def add_comment(
         CommentResponse: Contains the new activity ID, entity ID and type.
 
     """
+    # All three end up in the REST path.
+    _check_entity_type(entity_type)
     activity_id = api().create_activity(
-        project_name,
-        entity_id,
+        path_segment(project_name, "project_name"),
+        path_segment(entity_id, "entity_id"),
         entity_type,
         "comment",
         body=text,

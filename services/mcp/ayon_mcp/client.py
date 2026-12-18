@@ -9,6 +9,7 @@ _CLIENT_CV: ContextVar[ayon_api.ServerAPI | None] = ContextVar(
 _API_KEY_CV: ContextVar[str | None] = ContextVar("api_key", default=None)
 _AS_USER_CV: ContextVar[str | None] = ContextVar("as_user", default=None)
 _DELEGATED_CV: ContextVar[str | None] = ContextVar("delegated", default=None)
+_PUBLIC_URL_CV: ContextVar[str | None] = ContextVar("public_url", default=None)
 
 # Sent with ``x-as-user`` when the service acts for an application of the
 # user (an MCP client signed in with OAuth), naming its client id. AYON then
@@ -145,6 +146,30 @@ def get_global_ayon_delegated_to() -> str | None:
 
     """
     return _DELEGATED_CV.get()
+
+
+def set_global_ayon_public_url(url: str | None) -> None:
+    """Set the AYON server address the caller reached, in this context.
+
+    In tunnel mode the MCP addon passes the address the MCP client called
+    on the AYON server. It is reachable from the user's machine, which
+    ``AYON_SERVER_URL`` of a service often is not.
+
+    Args:
+        url: ``scheme://host[:port]`` of the AYON server, or ``None``.
+
+    """
+    _PUBLIC_URL_CV.set(url)
+
+
+def get_global_ayon_public_url() -> str | None:
+    """Get the AYON server address the caller reached, if known.
+
+    Returns:
+        The address set by ``set_global_ayon_public_url``, or ``None``.
+
+    """
+    return _PUBLIC_URL_CV.get()
 
 
 def get_global_ayon_api_key() -> str:

@@ -14,6 +14,13 @@ Attribute descriptions (`set_attribute_description`) are studio-wide.
 Never invent a description from the attribute name: ask the user what the
 attribute means and save their wording. If one already exists, show it and
 overwrite only after the user agrees.
+
+AYON Actions (`list_actions`, `run_action`) are what the web UI's action
+menu offers: launching DCCs, creating folder structures, server-side
+operations. List them for the exact context first, and run one only when
+the user asked for it. A "form" result needs a second `run_action` call
+with the same arguments plus `form_data`; a "launcher" result is a link
+the user opens on their own machine.
 """
 
 
@@ -42,6 +49,13 @@ Safety rules:
 - Never invent an attribute description from the attribute name. Ask the
   user what it means, save it with `set_attribute_description`, and pass
   `overwrite=true` only after the user approved replacing the current text.
+
+AYON Actions (`list_actions`, `run_action`) are what the web UI's action
+menu offers: launching DCCs, creating folder structures, server-side
+operations. List them for the exact context first, and run one only when
+the user asked for it. A "form" result needs a second `run_action` call
+with the same arguments plus `form_data`; a "launcher" result is a link
+the user opens on their own machine.
 """
 
 READ_ONLY_INSTRUCTIONS = """\

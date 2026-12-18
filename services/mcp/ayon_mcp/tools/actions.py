@@ -160,25 +160,27 @@ def _fetch_entities(
     subtype_field = _SUBTYPE_FIELDS[entity_type]
     fields = {"id", subtype_field}
     client = api()
+    # ayon_api returns only active entities by default; an action may be
+    # run on an archived one the user named.
     if entity_type == "folder":
         fields.add("path")
         found: list[dict[str, Any]] = []
         if ids:
             found += client.get_folders(
-                project_name, folder_ids=ids, fields=fields
+                project_name, folder_ids=ids, fields=fields, active=None
             )
         if paths:
             found += client.get_folders(
-                project_name, folder_paths=paths, fields=fields
+                project_name, folder_paths=paths, fields=fields, active=None
             )
         return found
     if entity_type == "task":
-        return list(
-            client.get_tasks(project_name, task_ids=ids, fields=fields)
-        )
-    return list(
-        client.get_products(project_name, product_ids=ids, fields=fields)
-    )
+        return list(client.get_tasks(
+            project_name, task_ids=ids, fields=fields, active=None
+        ))
+    return list(client.get_products(
+        project_name, product_ids=ids, fields=fields, active=None
+    ))
 
 
 def _resolve_context(
@@ -409,9 +411,9 @@ def _response(
         form, unsupported = _form(payload)
         if unsupported:
             next_step = _UNSUPPORTED_FORM
-    elif response_type == "navigate":
+    elif response_type in {"navigate", "redirect"}:
         url = _absolute(payload.get("uri"))
-    elif response_type in {"redirect", "launcher"}:
+    elif response_type == "launcher":
         url = payload.get("uri")
     return RunActionResponse(
         type=response_type,

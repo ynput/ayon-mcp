@@ -35,6 +35,7 @@ from ayon_mcp.tunnel_protocol import SERVER_URL_HEADER, USER_HEADER
 BASE_URL = "http://server:5000"
 FOLDER_ID = "a" * 32
 TASK_ID = "b" * 32
+ARCHIVED_ID = "d" * 32
 
 
 class FakeAyon:
@@ -79,19 +80,26 @@ def _fake_api() -> MagicMock:
     fake = MagicMock()
     fake.get_default_settings_variant.return_value = "production"
 
-    def get_folders(project_name, folder_ids=None, folder_paths=None, fields=None):
+    def get_folders(
+        project_name, folder_ids=None, folder_paths=None, fields=None,
+        active=True,
+    ):
         folders = [
-            {"id": FOLDER_ID, "path": "/film/sh020", "folderType": "Shot"},
+            {"id": FOLDER_ID, "path": "/film/sh020", "folderType": "Shot",
+             "active": True},
+            {"id": ARCHIVED_ID, "path": "/film/old", "folderType": "Shot",
+             "active": False},
         ]
         return iter([
             folder for folder in folders
-            if (folder_ids and folder["id"] in folder_ids)
+            if (active is None or folder["active"] == active)
+            and (folder_ids and folder["id"] in folder_ids)
             or (folder_paths and folder["path"] in {
                 f"/{path.lstrip('/')}" for path in folder_paths
             })
         ])
 
-    def get_tasks(project_name, task_ids=None, fields=None):
+    def get_tasks(project_name, task_ids=None, fields=None, active=True):
         tasks = [{"id": TASK_ID, "taskType": "Compositing"}]
         return iter([task for task in tasks if task["id"] in task_ids])
 
@@ -155,6 +163,16 @@ async def test_list_actions_resolves_folder_path(ayon: FakeAyon) -> None:
         "addonVersion": "1.2.0",
         "variant": "production",
     }
+
+
+@pytest.mark.parametrize("entity", [ARCHIVED_ID, "/film/old"])
+@pytest.mark.asyncio
+async def test_list_actions_finds_archived_folders(
+    ayon: FakeAyon, entity: str
+) -> None:
+    await list_actions("film", "folder", [entity])
+
+    assert ayon.last_body()["entityIds"] == [ARCHIVED_ID]
 
 
 @pytest.mark.asyncio
@@ -339,6 +357,19 @@ async def test_run_action_resolves_uri_references(
 
     assert result["url"] == expected
     assert result["extraDownload"] == expected
+
+
+@pytest.mark.asyncio
+async def test_run_action_redirect_becomes_absolute(ayon: FakeAyon) -> None:
+    set_global_ayon_public_url("https://ayon.example.com")
+    ayon.answer("/api/actions/execute", {
+        "type": "redirect",
+        "payload": {"uri": "/projects/film/overview", "new_tab": True},
+    })
+
+    result = await _run()
+
+    assert result["url"] == "https://ayon.example.com/projects/film/overview"
 
 
 @pytest.mark.asyncio

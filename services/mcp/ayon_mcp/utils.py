@@ -4,8 +4,50 @@ from __future__ import annotations
 
 from itertools import islice
 from typing import Any, Iterable
+from urllib.parse import quote
 
 MAX_LIMIT = 500
+
+
+def path_segment(value: Any, field: str) -> str:  # ruff: ignore[any-type]
+    r"""Escape a caller-supplied name or id for use as one REST path segment.
+
+    Tools pass names and ids to endpoints such as
+    ``projects/{project_name}``. Guardrails and read-only mode decide by
+    tool name, so a value that adds path segments, a query string or a
+    ``..`` could make a tool reach an endpoint it was not meant to.
+
+    Every character except letters, digits and ``_.-~`` is
+    percent-escaped, so ``?``, ``#`` and ``%`` stay part of the segment.
+    Studios may use names AYON's defaults would not, so nothing else is
+    restricted. ``/`` and ``\`` are rejected rather than escaped: the AYON
+    server decodes ``%2F`` before routing, so an escaped slash would still
+    split the segment. ``.`` and ``..`` are rejected because servers and
+    proxies resolve them as relative paths.
+
+    Args:
+        value: Caller-supplied argument.
+        field: Argument name, for the error message.
+
+    Returns:
+        The escaped value. Names that need no escaping, which covers
+        every valid AYON project name and entity id, come back unchanged.
+
+    Raises:
+        ValueError: If the value is not a non-empty string, is ``.`` or
+            ``..``, or contains ``/`` or ``\``.
+
+    """
+    if not isinstance(value, str) or not value:
+        msg = f"Invalid {field} {value!r}: expected a non-empty string."
+        raise ValueError(msg)
+    if value in {".", ".."} or "/" in value or "\\" in value:
+        msg = (
+            f"Invalid {field} {value!r}: it must not be '.' or '..' "
+            "or contain '/' or '\\'."
+        )
+        raise ValueError(msg)
+    return quote(value, safe="")
 
 
 def collect(items: Iterable[dict[str, Any]], limit: int) -> dict[str, Any]:

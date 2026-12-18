@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from ayon_mcp.client import get_global_ayon_client as api
+from ayon_mcp.utils import path_segment
 
 from .utils import _CamelModel
 
@@ -146,6 +147,7 @@ def set_attribute_description(
             rights or a server error. Nothing is written in those cases.
 
     """
+    segment = path_segment(attribute_name, "attribute_name")
     description = (description or "").strip()
     if not description:
         msg = (
@@ -158,7 +160,7 @@ def set_attribute_description(
     if not _is_admin(client.get_user()):
         raise RuntimeError(_admin_only_message(description))
 
-    endpoint = f"attributes/{attribute_name}"
+    endpoint = f"attributes/{segment}"
     response = client.raw_get(endpoint)
     _check_response(response, attribute_name, description)
 

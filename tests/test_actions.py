@@ -316,6 +316,31 @@ async def test_run_action_navigate_becomes_absolute(
     assert result["extraClipboard"] == "copied"
 
 
+@pytest.mark.parametrize(
+    ("uri", "expected"),
+    [
+        ("/projects/film/overview", "https://ayon.example.com/projects/film/overview"),
+        ("projects/film/overview", "https://ayon.example.com/projects/film/overview"),
+        ("//downloads.example.com/file", "https://downloads.example.com/file"),
+        ("https://other.example.com/x", "https://other.example.com/x"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_run_action_resolves_uri_references(
+    ayon: FakeAyon, uri: str, expected: str
+) -> None:
+    set_global_ayon_public_url("https://ayon.example.com")
+    ayon.answer("/api/actions/execute", {
+        "type": "navigate",
+        "payload": {"uri": uri, "extra_download": uri},
+    })
+
+    result = await _run()
+
+    assert result["url"] == expected
+    assert result["extraDownload"] == expected
+
+
 @pytest.mark.asyncio
 async def test_run_action_simple_and_query(ayon: FakeAyon) -> None:
     ayon.answer("/api/actions/execute", {

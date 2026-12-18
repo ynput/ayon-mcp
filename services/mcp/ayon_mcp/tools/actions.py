@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 import re
 from typing import Any
+from urllib.parse import urljoin
 
 import httpx2
 
@@ -340,9 +341,19 @@ async def list_actions(
 
 
 def _absolute(url: str | None) -> str | None:
-    if url and url.startswith("/"):
-        return get_global_rest_client().public_url() + url
-    return url
+    """Resolve a URI reference AYON returned against the public AYON URL.
+
+    Relative references (``/projects/x``, ``projects/x``) point into the
+    web UI; absolute and protocol-relative ones (``//host/file``) are kept
+    pointing where they point.
+
+    Returns:
+        The absolute URL, or ``url`` itself when empty.
+
+    """
+    if not url:
+        return url
+    return urljoin(get_global_rest_client().public_url() + "/", url)
 
 
 def _form(payload: dict[str, Any]) -> tuple[ActionForm, bool]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import threading
 
 import pytest
@@ -38,6 +39,27 @@ async def test_search_and_schema_are_discovered_on_demand():
 
     assert search[0]["name"] == "get_project"
     assert schema["function"]["parameters"]["required"] == ["project_name"]
+
+
+@pytest.mark.asyncio
+async def test_mutation_schema_is_wrapped_once_on_repeated_calls():
+    provider = AyonDynamicToolProvider(create_curated_tools([delete_entity]))
+
+    # Snapshot: the provider must not hand out a schema it later changes.
+    first = copy.deepcopy(await provider.get_tool_schema("delete_entity"))
+    second = await provider.get_tool_schema("delete_entity")
+    batch = await provider.get_tool_schemas(["delete_entity"])
+
+    assert first == second
+    assert batch["schemas"] == [first]
+    parameters = first["function"]["parameters"]
+    assert set(parameters["properties"]) == {"arguments", "confirm_mutation"}
+    arguments = parameters["properties"]["arguments"]
+    assert "arguments" not in arguments["properties"]
+    assert "confirm_mutation" not in arguments["properties"]
+    assert arguments["required"] == ["entity_id"]
+    note = "This operation changes AYON data."
+    assert first["function"]["description"].count(note) == 1
 
 
 @pytest.mark.asyncio

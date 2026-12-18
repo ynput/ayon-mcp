@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import inspect
 import logging
 from dataclasses import dataclass
@@ -436,7 +437,10 @@ class AyonDynamicToolProvider(BaseDynamicToolProvider[AyonTool]):
         # Before the base class answers from its schema cache, which
         # _set_tools clears when the addon tools changed.
         await self._sync_addon_tools(force=self._is_unknown(tool_name))
-        schema = await super().get_tool_schema(tool_name)
+        # The base class caches the schema and returns that same dict on
+        # every later call, so change a copy: changing the cached dict
+        # wraps the parameters again on each call (issue #51).
+        schema = copy.deepcopy(await super().get_tool_schema(tool_name))
         tool = self._tools_by_name.get(
             schema.get("function", {}).get("name", tool_name)
         )
